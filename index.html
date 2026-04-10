@@ -76,7 +76,7 @@
 -->
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Weerwolven van Wakkerdam</title>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
   <style>
@@ -1494,6 +1494,14 @@
     <p class="tekst-sfeervol" style="text-align: center; font-size: 0.85rem;">
       Zorg dat niemand anders meekijkt
     </p>
+
+    <!-- Afteller: hoeveel tijd resterend voor nachtfase begint -->
+    <div id="rol-afteller-container" style="text-align: center; margin-top: 8px;">
+      <p style="font-family:'Crimson Text',serif; font-style:italic; color:#5a4f44; font-size:0.85rem; margin-bottom:4px;">
+        Nachtfase begint over
+      </p>
+      <div id="rol-afteller" style="font-family:'Cinzel',serif; font-size:1.8rem; font-weight:700; color:var(--goud); text-shadow:0 0 15px rgba(201,162,39,0.4);">1:00</div>
+    </div>
   </div>
 </div>
 
@@ -1537,8 +1545,7 @@
 
         <div class="scheidslijn"></div>
 
-        <div class="nacht-actie-sectie">
-          <div class="nacht-actie-titel">🔮 Stap 2: Ziener bekijkt iemand</div>
+        <div class="nacht-actie-sectie" id="ziener-actie-sectie">
           <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Vraag de ziener fluisterend wie hij/zij wil zien. Tik op de speler om de rol te onthullen (fluister terug):</p>
           <div id="ziener-keuze-grid" class="spelers-grid"></div>
           <div id="ziener-resultaat" style="display: none;" class="melding melding-info"></div>
@@ -1928,7 +1935,41 @@ function speelWinstgeluid() {
   } catch(e) { console.log('Audio fout:', e); }
 }
 
-// Spanning geluid (rolonthulling)
+// Timer tick geluid (elke seconde zolang timer loopt)
+function speelTimerTick() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.04, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.08);
+  } catch(e) {}
+}
+
+// Dringend timer geluid (laatste 10 seconden)
+function speelTimerDringend() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.value = 1200;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.12);
+  } catch(e) {}
+}
 function speelSpanninggeluid() {
   if (!staat.geluidAan) return;
   try {
@@ -2273,9 +2314,17 @@ function verwerkHostUpdate(kamer, oudeStatus) {
   }
 
   // Spel begonnen: naar spelleider scherm
+  if (kamer.status === 'rollen') {
+    // Rollen uitgedeeld — toon spelleider-view direct met rolonthulling-afteller
+    if (oudeStatus === 'lobby') {
+      initialiseerSpelleiderView(kamer);
+    }
+    toonRolOnthullingCountdownHost(kamer);
+  }
+
   if (kamer.status === 'nacht' || kamer.status === 'dag') {
     if (oudeStatus === 'lobby' || oudeStatus === 'rollen') {
-      // Eerste keer spel begint
+      // Eerste keer nacht/dag na rolonthulling
       initialiseerSpelleiderView(kamer);
     } else {
       // Bijwerken van lopend spel
@@ -2324,6 +2373,10 @@ function verwerkSpelerUpdate(kamer, oudeStatus) {
       if (spelerData.rol && oudeStatus === 'lobby') {
         staat.mijnRol = spelerData.rol;
         toonRolOnthulling(spelerData.rol);
+      }
+      // Start/update afteller op basis van Firebase eindeMs
+      if (kamer.rolOnthullingEindeMs) {
+        startRolAfteller(kamer.rolOnthullingEindeMs);
       }
       break;
 
@@ -2430,18 +2483,31 @@ async function startSpel() {
 
   try {
     await window._dbUpdate(window._dbRef(window._db), updates);
-    // Wacht even dan naar nacht
-    setTimeout(async () => {
-      await window._dbUpdate(window._dbRef(window._db), {
-        [`kamers/${staat.kamerCode}/status`]: 'nacht',
-        [`kamers/${staat.kamerCode}/fase`]: 'nacht',
-        [`kamers/${staat.kamerCode}/ronde`]: 1
-      });
-    }, 8000); // 8 seconden voor rolonthulling
+    // Stel rolonthulling-eindetijd in: spelers krijgen 60 seconden
+    const rolOnthullingEindeMs = Date.now() + 60000;
+    await window._dbUpdate(window._dbRef(window._db), {
+      [`kamers/${staat.kamerCode}/rolOnthullingEindeMs`]: rolOnthullingEindeMs
+    });
+    // Host ziet direct spelleider-view (via verwerkHostUpdate → rollen-status)
+    // Automatische overgang naar nacht na 60 seconden (host kan eerder starten via knop)
+    staat._rolOnthullingTimeout = setTimeout(async () => {
+      await startNachtFase();
+    }, 60000);
   } catch(e) {
     console.error('Start spel fout:', e);
     toonMelding('host-melding', '⚠ Fout bij starten spel.', 'fout');
   }
+}
+
+// ─── NACHTFASE STARTEN (vanuit rolonthulling) ─────────────────────────────────
+async function startNachtFase() {
+  clearTimeout(staat._rolOnthullingTimeout);
+  await window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/status`]: 'nacht',
+    [`kamers/${staat.kamerCode}/fase`]: 'nacht',
+    [`kamers/${staat.kamerCode}/ronde`]: 1,
+    [`kamers/${staat.kamerCode}/rolOnthullingEindeMs`]: null
+  });
 }
 
 // ─── ROL ONTHULLING ───────────────────────────────────────────────────────────
@@ -2516,6 +2582,30 @@ function toonRolPopup() {
 
 function sluitRolPopup() {
   document.getElementById('rol-popup').classList.remove('actief');
+}
+
+// ─── ROL AFTELLER (SPELER) ────────────────────────────────────────────────────
+let _rolAftellerId = null;
+
+function startRolAfteller(eindeMs) {
+  if (_rolAftellerId) clearInterval(_rolAftellerId);
+  const el = document.getElementById('rol-afteller');
+  const container = document.getElementById('rol-afteller-container');
+  if (!el) return;
+
+  function tick() {
+    const over = Math.max(0, Math.ceil((eindeMs - Date.now()) / 1000));
+    const min = Math.floor(over / 60);
+    const sec = over % 60;
+    el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+    el.style.color = over <= 10 ? 'var(--helder-rood)' : 'var(--goud)';
+    if (over <= 0) {
+      clearInterval(_rolAftellerId);
+      if (container) container.style.opacity = '0';
+    }
+  }
+  tick();
+  _rolAftellerId = setInterval(tick, 1000);
 }
 
 // ─── OVERGANG ANIMATIE ────────────────────────────────────────────────────────
@@ -2609,9 +2699,74 @@ function bijwerkenSpelleiderView(kamer, oudeStatus) {
 function updateFaseIndicator(kamer) {
   const indicator = document.getElementById('fase-indicator');
   const rondeTeller = document.getElementById('ronde-teller');
-  indicator.textContent = kamer.status === 'dag' ? '☀️ Dag' : '🌙 Nacht';
-  indicator.className = `fase-indicator ${kamer.status === 'dag' ? 'dag' : 'nacht'}`;
+  if (kamer.status === 'rollen') {
+    indicator.textContent = '🎴 Rolonthulling';
+    indicator.className = 'fase-indicator nacht';
+  } else {
+    indicator.textContent = kamer.status === 'dag' ? '☀️ Dag' : '🌙 Nacht';
+    indicator.className = `fase-indicator ${kamer.status === 'dag' ? 'dag' : 'nacht'}`;
+  }
   rondeTeller.textContent = `Ronde ${kamer.ronde || 1}`;
+}
+
+// ─── ROLONTHULLING COUNTDOWN HOST ─────────────────────────────────────────────
+let _rolCountdownInterval = null;
+
+function toonRolOnthullingCountdownHost(kamer) {
+  const eindeMs = kamer.rolOnthullingEindeMs;
+  if (!eindeMs) return;
+
+  // Toon of update de countdown-banner in de spelleider-view
+  let banner = document.getElementById('rolonthulling-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'rolonthulling-banner';
+    banner.style.cssText = `
+      background: rgba(201,162,39,0.1);
+      border: 1px solid rgba(201,162,39,0.4);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
+    `;
+    banner.innerHTML = `
+      <p style="font-family:'Cinzel',serif; font-size:0.8rem; letter-spacing:0.1em; color:var(--licht-goud); margin-bottom:8px;">
+        🎴 SPELERS LEZEN HUN ROL
+      </p>
+      <div id="rolonthulling-timer" style="font-family:'Cinzel',serif; font-size:2.5rem; font-weight:900; color:var(--goud); text-shadow:0 0 20px rgba(201,162,39,0.5);">1:00</div>
+      <p style="font-family:'Crimson Text',serif; font-style:italic; color:#8a7560; font-size:0.85rem; margin:8px 0 12px;">
+        Nachtfase start automatisch als de timer afloopt
+      </p>
+      <button class="knop knop-rood" onclick="startNachtFase()" style="max-width:280px; margin:0 auto;">
+        🌙 Start nachtfase nu
+      </button>
+    `;
+    // Invoegen bovenaan de fase-tab inhoud
+    const faseInhoud = document.getElementById('tab-inhoud-fase');
+    if (faseInhoud) faseInhoud.insertBefore(banner, faseInhoud.firstChild);
+  }
+
+  // Start/herstart countdown
+  if (_rolCountdownInterval) clearInterval(_rolCountdownInterval);
+  _rolCountdownInterval = setInterval(() => {
+    const over = Math.max(0, Math.ceil((eindeMs - Date.now()) / 1000));
+    const el = document.getElementById('rolonthulling-timer');
+    if (el) {
+      const min = Math.floor(over / 60);
+      const sec = over % 60;
+      el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+    }
+    if (over <= 0) {
+      clearInterval(_rolCountdownInterval);
+      verwijderRolOnthullingBanner();
+    }
+  }, 1000);
+}
+
+function verwijderRolOnthullingBanner() {
+  if (_rolCountdownInterval) clearInterval(_rolCountdownInterval);
+  const banner = document.getElementById('rolonthulling-banner');
+  if (banner) banner.remove();
 }
 
 function updateScript(kamer) {
@@ -2638,6 +2793,14 @@ function renderNachtActies(kamer) {
   renderSpelerGrid('ziener-keuze-grid', spelers, (id) => {
     zienerBekijkt(id, kamer);
   }, null);
+
+  // Punt 7: Ziener-stap uitgrijzen als er geen levende ziener meer is
+  const erIsEenZiener = spelers.some(([id, s]) => s.rol === 'ziener');
+  const zienerSectieEl = document.getElementById('ziener-actie-sectie');
+  if (zienerSectieEl) {
+    zienerSectieEl.style.opacity = erIsEenZiener ? '1' : '0.35';
+    zienerSectieEl.style.pointerEvents = erIsEenZiener ? 'auto' : 'none';
+  }
 
   // Heks drankjes status
   // Controleer of er nog een levende heks in het spel is
@@ -2951,6 +3114,8 @@ async function bevestigLynch() {
   updates[`kamers/${staat.kamerCode}/heksLevensGebruikt`] = staat.heksLevensGebruikt;
   updates[`kamers/${staat.kamerCode}/heksGifGebruikt`] = staat.heksGifGebruikt;
   updates[`kamers/${staat.kamerCode}/historischeStemmen`] = nieuweHistorisch;
+  // Punt 8: Timer wissen in Firebase zodat spelers geen oude timer zien in nieuwe ronde
+  updates[`kamers/${staat.kamerCode}/timerEindeMs`] = null;
 
   try {
     // Eerst check winconditie
@@ -2989,7 +3154,8 @@ async function eindDag() {
   stopTimer();
   await window._dbUpdate(window._dbRef(window._db), {
     [`kamers/${staat.kamerCode}/status`]: 'nacht',
-    [`kamers/${staat.kamerCode}/ronde`]: nieuweRonde
+    [`kamers/${staat.kamerCode}/ronde`]: nieuweRonde,
+    [`kamers/${staat.kamerCode}/timerEindeMs`]: null  // Punt 8: timer resetten
   });
   speelOvergang('nacht', () => {
     staat.weerwolfActieDone = false;
@@ -3025,9 +3191,24 @@ function toonDagScherm(kamer) {
 
   document.getElementById('dag-nieuws').textContent = nieuwsTekst;
 
-  // Reset gestemd state
+  // Punt 4: Reset timer display — niet de oude verlopen timer laten knipperen
+  if (_spelerTimerInterval) clearInterval(_spelerTimerInterval);
+  _spelerTimerInterval = null;
+  staat._spelerTimerEindeMs = null;
+  const timerEl = document.getElementById('speler-timer');
+  if (timerEl) {
+    timerEl.textContent = '—';
+    timerEl.className = 'timer-display'; // verwijder 'kritiek' klasse
+  }
+
+  // Punt 6: Reset stem-staat per ronde — melding van vorige ronde niet meenemen
   staat._heeftGestemd = false;
-  document.getElementById('speler-al-gestemd').style.display = 'none';
+  staat._stemOpId = null;
+  const meldingEl = document.getElementById('speler-al-gestemd');
+  if (meldingEl) {
+    meldingEl.style.display = 'none';
+    meldingEl.className = 'melding melding-info'; // reset eventuele 'succes' klasse
+  }
 
   // Toon dood bericht als speler dood is
   if (spelerData && !spelerData.levend) {
@@ -3042,21 +3223,22 @@ function toonDagScherm(kamer) {
 
 function bijwerkenStemWeergave(kamer) {
   const stemmen = kamer.stemmen || {};
-  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost && s.levend);
+  // Alle niet-host spelers: levend én dood
+  const alleSpelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost);
+  const levendeSpelers = alleSpelers.filter(([id, s]) => s.levend !== false);
   const spelerData = kamer.spelers?.[staat.spelerId];
   const isDood = spelerData && !spelerData.levend;
 
-  // Bereken stemtelling
+  // Bereken stemtelling alleen over levende spelers
   const tellingPerSpeler = {};
-  spelers.forEach(([id]) => { tellingPerSpeler[id] = 0; });
+  levendeSpelers.forEach(([id]) => { tellingPerSpeler[id] = 0; });
   Object.values(stemmen).forEach(stemOpId => {
     if (tellingPerSpeler[stemOpId] !== undefined) tellingPerSpeler[stemOpId]++;
   });
 
   const totaalStemmen = Object.values(stemmen).length;
-  const mijnStem = stemmen[staat.spelerId]; // huidig gestemde speler-id
+  const mijnStem = stemmen[staat.spelerId];
 
-  // Bijhouden in lokale staat
   if (mijnStem) {
     staat._heeftGestemd = true;
     staat._stemOpId = mijnStem;
@@ -3066,36 +3248,55 @@ function bijwerkenStemWeergave(kamer) {
   if (!stemLijst) return;
   stemLijst.innerHTML = '';
 
-  spelers.forEach(([id, s]) => {
+  // Toon eerst levende spelers, dan dode (als separator)
+  const dodeSpelers = alleSpelers.filter(([id, s]) => s.levend === false);
+
+  levendeSpelers.forEach(([id, s]) => {
     const stemTelling = tellingPerSpeler[id] || 0;
     const stemPercentage = totaalStemmen > 0 ? (stemTelling / totaalStemmen) * 100 : 0;
     const isEigenSpeler = id === staat.spelerId;
     const isHuidigeStem = mijnStem === id;
 
     const knop = document.createElement('button');
-    // Markeer huidige stem met gouden rand
     knop.className = `stem-knop ${isEigenSpeler ? 'eigen-stem' : ''} ${isHuidigeStem ? 'al-gestemd' : ''}`;
     knop.innerHTML = `
-      <span style="font-family: 'Cinzel', serif; font-size: 0.9rem; min-width: 90px; text-align: left; color: ${isEigenSpeler ? 'var(--licht-grijs)' : 'var(--maanwit)'}">
+      <span style="font-family:'Cinzel',serif; font-size:0.9rem; min-width:90px; text-align:left; color:${isEigenSpeler ? 'var(--licht-grijs)' : 'var(--maanwit)'}">
         ${s.naam}${isEigenSpeler ? ' (jij)' : ''}${isHuidigeStem ? ' ✓' : ''}
       </span>
       <div class="stem-balk-container">
-        <div class="stem-balk" style="width: ${stemPercentage}%"></div>
+        <div class="stem-balk" style="width:${stemPercentage}%"></div>
       </div>
       <span class="stem-count">${stemTelling}</span>
     `;
-
-    // Eigen speler of dode speler kan niet klikken; anderen altijd klikbaar (stem aanpasbaar)
     if (!isEigenSpeler && !isDood) {
       knop.onclick = () => brengStemUit(id, s.naam);
     } else {
       knop.disabled = true;
     }
-
     stemLijst.appendChild(knop);
   });
 
-  // Toon melding met huidige stem als die er is
+  // Dode spelers tonen als niet-stembare rij
+  if (dodeSpelers.length > 0) {
+    const scheider = document.createElement('div');
+    scheider.style.cssText = 'font-family:"Cinzel",serif; font-size:0.7rem; letter-spacing:0.12em; color:var(--licht-grijs); text-align:center; margin:10px 0 6px; opacity:0.6;';
+    scheider.textContent = '✝ GEVALLEN';
+    stemLijst.appendChild(scheider);
+
+    dodeSpelers.forEach(([id, s]) => {
+      const rij = document.createElement('div');
+      rij.style.cssText = 'display:flex; align-items:center; padding:10px 16px; opacity:0.4; gap:8px; margin-bottom:6px;';
+      rij.innerHTML = `
+        <span style="font-family:'Cinzel',serif; font-size:0.9rem; color:var(--licht-grijs); text-decoration:line-through; flex:1;">
+          ✝ ${s.naam}
+        </span>
+        <span style="font-family:'Crimson Text',serif; font-size:0.8rem; color:var(--licht-grijs);">dood</span>
+      `;
+      stemLijst.appendChild(rij);
+    });
+  }
+
+  // Toon melding met huidige stem
   const meldingEl = document.getElementById('speler-al-gestemd');
   if (mijnStem && meldingEl) {
     const stemNaam = kamer.spelers?.[mijnStem]?.naam || '?';
@@ -3188,7 +3389,14 @@ function startSpelerTimer(eindeMs) {
     const min = Math.floor(over / 60);
     const sec = over % 60;
     el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
-    el.className = `timer-display ${over < 30 ? 'kritiek' : ''}`;
+    el.className = `timer-display ${over <= 10 ? 'kritiek' : over < 30 ? 'kritiek' : ''}`;
+
+    // Punt 5: Geluiden — dringend bij <=10s, normaal tick anders
+    if (over > 0 && over <= 10) {
+      speelTimerDringend();
+    } else if (over > 0) {
+      speelTimerTick();
+    }
 
     // Timer verlopen: vergrendel stemmen definitief
     if (over <= 0) {
@@ -3592,6 +3800,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = Date.now();
     if (now - lastTouchEnd <= 300) e.preventDefault();
     lastTouchEnd = now;
+  }, { passive: false });
+
+  // Blokkeer pinch-to-zoom (twee vingers)
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  // Blokkeer ctrl+scroll zoom op desktop
+  document.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) e.preventDefault();
   }, { passive: false });
 
   console.log('🐺 Weerwolven van Wakkerdam geladen');
