@@ -1546,8 +1546,7 @@
 
         <div class="scheidslijn"></div>
 
-        <div class="nacht-actie-sectie">
-          <div class="nacht-actie-titel">🧪 Stap 3: Heks gebruikt eventueel een drankje</div>
+        <div class="nacht-actie-sectie" id="heks-actie-sectie">
           <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Het weerwolf-slachtoffer: <strong id="heks-slachtoffer-naam" style="color: var(--helder-rood);">—</strong></p>
           <div style="display: flex; gap: 8px; margin-bottom: 8px;">
             <button class="knop knop-donker drankje-knop" id="heks-levensdrankje-knop" onclick="heksLevensdrankje()">
@@ -1665,8 +1664,8 @@
 
     <div id="stem-lijst"></div>
 
-    <div id="speler-al-gestemd" style="display: none;" class="melding melding-succes">
-      ✓ Je stem is uitgebracht. Wacht op de beslissing...
+    <div id="speler-al-gestemd" style="display: none;" class="melding melding-info">
+      ✓ Je stem is uitgebracht op <strong id="speler-stem-op-naam"></strong>. Je kunt je stem nog aanpassen zolang de timer loopt.
     </div>
 
     <div id="speler-dood-bericht" style="display: none;" class="melding melding-fout">
@@ -1715,15 +1714,14 @@
      Zie de setup instructies bovenaan dit bestand.
   ════════════════════════════════════════════════ */
   const firebaseConfig = {
-    apiKey: "AIzaSyDHcxFDtitwyGto_1FnbCxTuBfYmrduM-0",
-    authDomain: "weerwolven-van-wakkerdam-8be9d.firebaseapp.com",
-    databaseURL: "https://weerwolven-van-wakkerdam-8be9d-default-rtdb.europe-west1.firebasedatabase.app",
-    projectId: "weerwolven-van-wakkerdam-8be9d",
-    storageBucket: "weerwolven-van-wakkerdam-8be9d.firebasestorage.app",
-    messagingSenderId: "528746082537",
-    appId: "1:528746082537:web:c9c28b4beb8e56f688c078",
-    measurementId: "G-XJKRJY540M"
-};
+    apiKey: "AIzaSyD-VERVANG-DIT-MET-JOUW-API-KEY",
+    authDomain: "jouw-project.firebaseapp.com",
+    databaseURL: "https://jouw-project-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "jouw-project",
+    storageBucket: "jouw-project.appspot.com",
+    messagingSenderId: "123456789012",
+    appId: "1:123456789012:web:abc123def456"
+  };
 
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
@@ -2304,6 +2302,16 @@ function verwerkSpelerUpdate(kamer, oudeStatus) {
     }
   }
 
+  // Geluidssignaal: iedereen hoort dat er iemand dood is tijdens de nacht
+  // (maar niemand ziet wie — dat komt pas bij de dag)
+  if (kamer.nachtGeluidSignaal && kamer.nachtGeluidSignaal !== staat._vorigeGeluidSignaal) {
+    staat._vorigeGeluidSignaal = kamer.nachtGeluidSignaal;
+    if (kamer.status === 'nacht') {
+      // Kleine vertraging voor sfeer
+      setTimeout(() => speelDoodGeluidsignaal(), 1500);
+    }
+  }
+
   // Status routing
   switch (kamer.status) {
     case 'lobby':
@@ -2323,11 +2331,23 @@ function verwerkSpelerUpdate(kamer, oudeStatus) {
       if (oudeStatus !== 'nacht') {
         toonNachtScherm(kamer);
       }
+      // Als speler dood is gegaan tijdens de VORIGE nacht-overgang:
+      // speel alleen geluid, toon GEEN popup — pas bij dag wordt dat onthuld
+      if (spelerData.levend === false && !staat._wasDoodGemeld && !staat._wasDoodBijDag) {
+        staat._wasDoodGeluid = true;
+        speelDoodGeluidsignaal();
+      }
       break;
 
     case 'dag':
       // Naar dag scherm
       if (oudeStatus !== 'dag') {
+        // Nu wél de doodmelding tonen als speler dood is (pas zichtbaar bij dag)
+        if (spelerData.levend === false && !staat._wasDoodBijDag) {
+          staat._wasDoodBijDag = true;
+          // Korte vertraging zodat de dag-overgang animatie eerst speelt
+          setTimeout(() => toonDoodBericht(kamer), 3000);
+        }
         toonDagScherm(kamer);
       } else {
         // Update stemmen
@@ -2619,11 +2639,28 @@ function renderNachtActies(kamer) {
   }, null);
 
   // Heks drankjes status
-  document.getElementById('heks-levensdrankje-knop').disabled = kamer.heksLevensGebruikt;
-  document.getElementById('heks-levensdrankje-knop').textContent = kamer.heksLevensGebruikt ? '✨ Levensdrankje (gebruikt)' : '✨ Levensdrankje';
-  document.getElementById('heks-gifdrankje-knop').disabled = kamer.heksGifGebruikt;
-  document.getElementById('heks-gifdrankje-knop').textContent = kamer.heksGifGebruikt ? '☠️ Gifdrankje (gebruikt)' : '☠️ Gifdrankje';
+  // Controleer of er nog een levende heks in het spel is
+  const erIsEenHeks = spelers.some(([id, s]) => s.rol === 'heks');
+  const heksSectie = document.querySelector('.nacht-actie-sectie:last-of-type');
+
+  document.getElementById('heks-levensdrankje-knop').disabled = kamer.heksLevensGebruikt || !erIsEenHeks;
+  document.getElementById('heks-levensdrankje-knop').textContent = kamer.heksLevensGebruikt
+    ? '✨ Levensdrankje (gebruikt)' : !erIsEenHeks
+    ? '✨ Levensdrankje (geen heks)' : '✨ Levensdrankje';
+
+  document.getElementById('heks-gifdrankje-knop').disabled = kamer.heksGifGebruikt || !erIsEenHeks;
+  document.getElementById('heks-gifdrankje-knop').textContent = kamer.heksGifGebruikt
+    ? '☠️ Gifdrankje (gebruikt)' : !erIsEenHeks
+    ? '☠️ Gifdrankje (geen heks)' : '☠️ Gifdrankje';
+
   document.getElementById('heks-gif-keuze').style.display = 'none';
+
+  // Visueel uitgrijzen van de hele heks-stap als geen heks meer aanwezig
+  const heksSectieEl = document.getElementById('heks-actie-sectie');
+  if (heksSectieEl) {
+    heksSectieEl.style.opacity = erIsEenHeks ? '1' : '0.35';
+    heksSectieEl.style.pointerEvents = erIsEenHeks ? 'auto' : 'none';
+  }
 
   // Heks gif grid
   renderSpelerGrid('heks-gif-grid', spelers, (id, naam) => {
@@ -2695,12 +2732,76 @@ function zienerBekijkt(id, kamer) {
   const speler = spelers[id];
   if (!speler) return;
   const info = ROL_INFO[speler.rol];
-  const resultaatEl = document.getElementById('ziener-resultaat');
-  resultaatEl.style.display = 'block';
-  resultaatEl.innerHTML = `🔮 <strong>${speler.naam}</strong> is een <strong style="color:${rolKleur(speler.rol)}">${info?.naam || speler.rol}</strong> (${speler.team || info?.team || 'onbekend'})`;
-  // Highlight geselecteerde speler
+
+  // Highlight geselecteerde speler in grid
   const spelers2 = Object.entries(kamer.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
   renderSpelerGrid('ziener-keuze-grid', spelers2, (sid) => zienerBekijkt(sid, kamer), id);
+
+  // Toon groot fullscreen-achtig ziener-resultaat scherm
+  // zodat host dit scherm aan de ziener kan tonen zonder dat anderen meekijken
+  toonZienerResultaatScherm(speler.naam, speler.rol, info);
+}
+
+function toonZienerResultaatScherm(naam, rol, info) {
+  // Maak of hergebruik overlay
+  let overlay = document.getElementById('ziener-resultaat-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'ziener-resultaat-overlay';
+    overlay.className = 'dode-bevestiging';
+    document.body.appendChild(overlay);
+  }
+
+  const achtergrondKleur = {
+    burger: 'rgba(15,26,10,0.98)',
+    weerwolf: 'rgba(26,5,5,0.98)',
+    ziener: 'rgba(5,10,26,0.98)',
+    heks: 'rgba(21,10,30,0.98)'
+  }[rol] || 'rgba(10,8,5,0.98)';
+
+  const randKleur = {
+    burger: '#7dc44a',
+    weerwolf: '#c0392b',
+    ziener: '#5b9bd5',
+    heks: '#b06fd4'
+  }[rol] || '#c9a227';
+
+  overlay.innerHTML = `
+    <div style="
+      max-width: 340px; width: 100%; text-align: center; padding: 32px 24px;
+      background: ${achtergrondKleur};
+      border: 2px solid ${randKleur};
+      border-radius: 16px;
+      box-shadow: 0 0 60px ${randKleur}44;
+    ">
+      <p style="font-family: 'Cinzel', serif; font-size: 0.75rem; letter-spacing: 0.15em; color: rgba(201,162,39,0.6); margin-bottom: 20px;">
+        🔮 DE ZIENER ZIET...
+      </p>
+      <div style="font-size: 4rem; margin-bottom: 16px; filter: drop-shadow(0 0 20px ${randKleur});">
+        ${info?.icoon || '?'}
+      </div>
+      <h2 style="font-family: 'Cinzel', serif; font-size: 1.6rem; font-weight: 900; color: ${randKleur}; margin-bottom: 8px;">
+        ${naam}
+      </h2>
+      <p style="font-family: 'Cinzel', serif; font-size: 1.1rem; color: ${randKleur}; margin-bottom: 8px;">
+        ${info?.naam || rol}
+      </p>
+      <p style="font-family: 'Crimson Text', serif; font-style: italic; color: rgba(240,230,211,0.6); font-size: 0.9rem; margin-bottom: 24px;">
+        ${info?.team === 'wolven' ? '⚠️ Deze persoon is een vijand van het dorp' : '✓ Deze persoon hoort bij het dorp'}
+      </p>
+      <button class="knop knop-donker" onclick="sluitZienerOverlay()" style="font-size: 0.9rem;">
+        Sluiten — terugkeren
+      </button>
+    </div>
+  `;
+  overlay.classList.add('actief');
+}
+
+function sluitZienerOverlay() {
+  const overlay = document.getElementById('ziener-resultaat-overlay');
+  if (overlay) overlay.classList.remove('actief');
+  // Verberg ook het inline resultaat (niet meer nodig nu we de overlay hebben)
+  document.getElementById('ziener-resultaat').style.display = 'none';
 }
 
 // ─── HEKS ACTIES ──────────────────────────────────────────────────────────────
@@ -2770,6 +2871,10 @@ async function eindNacht() {
   updates[`kamers/${staat.kamerCode}/heksGifSlachtoffer`] = null;
   updates[`kamers/${staat.kamerCode}/stemmen`] = {};
   updates[`kamers/${staat.kamerCode}/status`] = 'dag';
+  // Stuur geluidssignaal: hoeveel er gestorven zijn (spelers horen geluid, zien naam pas bij dag)
+  updates[`kamers/${staat.kamerCode}/nachtGeluidSignaal`] = gestorven.length > 0 ? Date.now() : null;
+  // Bewaar gestorven IDs zodat dag-scherm namen kan tonen
+  updates[`kamers/${staat.kamerCode}/dagsNieuwsSpelers`] = gestorven.length > 0 ? gestorven : [];
 
   // Log toevoegen
   const spelers = kamer.spelers || {};
@@ -2826,6 +2931,14 @@ async function bevestigLynch() {
   voegLogToe(`⚔️ ${naam} (${ROL_INFO[rol]?.naam || rol}) werd door het dorp gelinchd`);
   speelDoodsgeluid();
 
+  // Historische stemmen accumuleren voor gewogen gelijkspel-mechanic
+  const huidigeStemmen = staat.spel?.stemmen || {};
+  const historisch = staat.spel?.historischeStemmen || {};
+  const nieuweHistorisch = { ...historisch };
+  Object.values(huidigeStemmen).forEach(opId => {
+    nieuweHistorisch[opId] = (nieuweHistorisch[opId] || 0) + 1;
+  });
+
   const updates = {
     [`kamers/${staat.kamerCode}/spelers/${id}/levend`]: false,
   };
@@ -2836,6 +2949,7 @@ async function bevestigLynch() {
   updates[`kamers/${staat.kamerCode}/status`] = 'nacht';
   updates[`kamers/${staat.kamerCode}/heksLevensGebruikt`] = staat.heksLevensGebruikt;
   updates[`kamers/${staat.kamerCode}/heksGifGebruikt`] = staat.heksGifGebruikt;
+  updates[`kamers/${staat.kamerCode}/historischeStemmen`] = nieuweHistorisch;
 
   try {
     // Eerst check winconditie
@@ -2939,8 +3053,13 @@ function bijwerkenStemWeergave(kamer) {
   });
 
   const totaalStemmen = Object.values(stemmen).length;
-  const mijnStem = stemmen[staat.spelerId];
-  if (mijnStem) staat._heeftGestemd = true;
+  const mijnStem = stemmen[staat.spelerId]; // huidig gestemde speler-id
+
+  // Bijhouden in lokale staat
+  if (mijnStem) {
+    staat._heeftGestemd = true;
+    staat._stemOpId = mijnStem;
+  }
 
   const stemLijst = document.getElementById('stem-lijst');
   if (!stemLijst) return;
@@ -2950,13 +3069,14 @@ function bijwerkenStemWeergave(kamer) {
     const stemTelling = tellingPerSpeler[id] || 0;
     const stemPercentage = totaalStemmen > 0 ? (stemTelling / totaalStemmen) * 100 : 0;
     const isEigenSpeler = id === staat.spelerId;
-    const heeftOpDezeStemmer = mijnStem === id;
+    const isHuidigeStem = mijnStem === id;
 
     const knop = document.createElement('button');
-    knop.className = `stem-knop ${isEigenSpeler ? 'eigen-stem' : ''} ${heeftOpDezeStemmer ? 'al-gestemd' : ''}`;
+    // Markeer huidige stem met gouden rand
+    knop.className = `stem-knop ${isEigenSpeler ? 'eigen-stem' : ''} ${isHuidigeStem ? 'al-gestemd' : ''}`;
     knop.innerHTML = `
       <span style="font-family: 'Cinzel', serif; font-size: 0.9rem; min-width: 90px; text-align: left; color: ${isEigenSpeler ? 'var(--licht-grijs)' : 'var(--maanwit)'}">
-        ${s.naam}${isEigenSpeler ? ' (jij)' : ''}
+        ${s.naam}${isEigenSpeler ? ' (jij)' : ''}${isHuidigeStem ? ' ✓' : ''}
       </span>
       <div class="stem-balk-container">
         <div class="stem-balk" style="width: ${stemPercentage}%"></div>
@@ -2964,8 +3084,9 @@ function bijwerkenStemWeergave(kamer) {
       <span class="stem-count">${stemTelling}</span>
     `;
 
+    // Eigen speler of dode speler kan niet klikken; anderen altijd klikbaar (stem aanpasbaar)
     if (!isEigenSpeler && !isDood) {
-      knop.onclick = () => brengStemUit(id);
+      knop.onclick = () => brengStemUit(id, s.naam);
     } else {
       knop.disabled = true;
     }
@@ -2973,24 +3094,30 @@ function bijwerkenStemWeergave(kamer) {
     stemLijst.appendChild(knop);
   });
 
-  if (staat._heeftGestemd) {
-    document.getElementById('speler-al-gestemd').style.display = 'block';
+  // Toon melding met huidige stem als die er is
+  const meldingEl = document.getElementById('speler-al-gestemd');
+  if (mijnStem && meldingEl) {
+    const stemNaam = kamer.spelers?.[mijnStem]?.naam || '?';
+    meldingEl.style.display = 'block';
+    const naamEl = document.getElementById('speler-stem-op-naam');
+    if (naamEl) naamEl.textContent = stemNaam;
   }
 }
 
-async function brengStemUit(opSpelerId) {
-  if (staat._heeftGestemd) {
-    toonToast('Je hebt al gestemd');
-    return;
-  }
+async function brengStemUit(opSpelerId, opSpelerNaam) {
+  // Stem is altijd aanpasbaar zolang de dagfase loopt (tot timer verloopt of host lynch uitvoert)
   try {
     await window._dbSet(
       window._dbRef(window._db, `kamers/${staat.kamerCode}/stemmen/${staat.spelerId}`),
       opSpelerId
     );
     staat._heeftGestemd = true;
-    document.getElementById('speler-al-gestemd').style.display = 'block';
-    toonToast('Stem uitgebracht!');
+    staat._stemOpId = opSpelerId;
+    const meldingEl = document.getElementById('speler-al-gestemd');
+    meldingEl.style.display = 'block';
+    const naamEl = document.getElementById('speler-stem-op-naam');
+    if (naamEl) naamEl.textContent = opSpelerNaam || '?';
+    toonToast(`Gestemd op ${opSpelerNaam} — je kunt dit nog aanpassen`);
   } catch(e) {
     toonToast('Fout bij stemmen');
   }
@@ -3045,15 +3172,63 @@ function updateStemmenSpelleider(kamer) {
 }
 
 // ─── SPELER TIMER ─────────────────────────────────────────────────────────────
+// De speler-timer loopt via een eigen interval dat elke seconde bijwerkt
+let _spelerTimerInterval = null;
+
+function startSpelerTimer(eindeMs) {
+  // Stop eventuele bestaande interval
+  if (_spelerTimerInterval) clearInterval(_spelerTimerInterval);
+
+  function tick() {
+    const nu = Date.now();
+    const over = Math.max(0, Math.ceil((eindeMs - nu) / 1000));
+    const el = document.getElementById('speler-timer');
+    if (!el) { clearInterval(_spelerTimerInterval); return; }
+    const min = Math.floor(over / 60);
+    const sec = over % 60;
+    el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+    el.className = `timer-display ${over < 30 ? 'kritiek' : ''}`;
+
+    // Timer verlopen: vergrendel stemmen definitief
+    if (over <= 0) {
+      clearInterval(_spelerTimerInterval);
+      vergrendelStemmen();
+    }
+  }
+
+  tick(); // direct eerste update
+  _spelerTimerInterval = setInterval(tick, 1000);
+}
+
 function updateSpelerTimer(eindeMs) {
-  const nu = Date.now();
-  const over = Math.max(0, Math.ceil((eindeMs - nu) / 1000));
+  // Wordt aangeroepen vanuit Firebase update; start/herstart de live countdown
+  if (!staat._spelerTimerEindeMs || staat._spelerTimerEindeMs !== eindeMs) {
+    staat._spelerTimerEindeMs = eindeMs;
+    startSpelerTimer(eindeMs);
+  }
+}
+
+// Vergrendelt de stemknoppen wanneer de timer is verlopen aan spelerskant
+function vergrendelStemmen() {
   const el = document.getElementById('speler-timer');
-  if (!el) return;
-  const min = Math.floor(over / 60);
-  const sec = over % 60;
-  el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
-  el.className = `timer-display ${over < 30 ? 'kritiek' : ''}`;
+  if (el) { el.textContent = '0:00'; el.className = 'timer-display kritiek'; }
+  // Maak alle stemknoppen inactief
+  document.querySelectorAll('.stem-knop:not(.eigen-stem)').forEach(k => {
+    k.disabled = true;
+    k.style.opacity = '0.5';
+    k.style.pointerEvents = 'none';
+  });
+  const meldingEl = document.getElementById('speler-al-gestemd');
+  if (meldingEl) {
+    if (staat._heeftGestemd) {
+      meldingEl.className = 'melding melding-succes';
+      meldingEl.innerHTML = '✓ Stemronde gesloten. Jouw stem is definitief.';
+    } else {
+      meldingEl.style.display = 'block';
+      meldingEl.className = 'melding melding-fout';
+      meldingEl.innerHTML = '⏰ Tijd verstreken — je hebt niet gestemd.';
+    }
+  }
 }
 
 // ─── SPELLEIDER TIMER ─────────────────────────────────────────────────────────
@@ -3087,8 +3262,9 @@ function startTimer() {
   staat.timerLoopt = true;
   document.getElementById('timer-start-knop').textContent = '⏸ Pauzeer';
 
-  // Broadcast timer einde naar Firebase
+  // Broadcast timer einde naar Firebase zodat spelers hem ook zien
   const eindeMs = Date.now() + staat.timerSecondes * 1000;
+  staat._timerEindeMs = eindeMs;
   window._dbUpdate(window._dbRef(window._db), {
     [`kamers/${staat.kamerCode}/timerEindeMs`]: eindeMs
   });
@@ -3098,9 +3274,135 @@ function startTimer() {
     updateTimerWeergave(staat.timerSecondes);
     if (staat.timerSecondes <= 0) {
       stopTimer();
-      toonToast('⏰ Tijd is om!');
+      // Automatische lynch uitvoeren op basis van huidige stemmen
+      voerAutomatischeLynchUit();
     }
   }, 1000);
+}
+
+// ─── AUTOMATISCHE LYNCH BIJ TIMER VERLOOP ────────────────────────────────────
+async function voerAutomatischeLynchUit() {
+  const kamer = staat.spel;
+  if (!kamer) return;
+
+  const stemmen = kamer.stemmen || {};
+  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost && s.levend);
+
+  // Tel stemmen per speler
+  const telling = {};
+  spelers.forEach(([id]) => { telling[id] = 0; });
+  Object.values(stemmen).forEach(opId => {
+    if (telling[opId] !== undefined) telling[opId]++;
+  });
+
+  // Zoek maximum
+  const maxStemmen = Math.max(...Object.values(telling));
+  const koplopers = Object.entries(telling).filter(([id, count]) => count === maxStemmen);
+
+  if (koplopers.length === 1) {
+    // Duidelijke winnaar — direct lynchen
+    staat.geselecteerdeLynch = koplopers[0][0];
+    toonToast('⏰ Tijd verstreken — lynch wordt uitgevoerd!');
+    await bevestigLynch();
+  } else {
+    // Gelijkspel — toon keuze popup voor host
+    toonGelijkspelPopup(koplopers.map(([id]) => id), telling);
+  }
+}
+
+// ─── GELIJKSPEL POPUP ─────────────────────────────────────────────────────────
+function toonGelijkspelPopup(gelijkspelIds, alleTellingen) {
+  const kamer = staat.spel;
+  if (!kamer) return;
+
+  // Bouw historisch stemgewicht op (cumulatief over alle rondes)
+  // We gebruiken kamer.historischeStemmen als die er zijn, anders enkel huidige ronde
+  const historisch = kamer.historischeStemmen || {};
+
+  // Bereken gewicht per speler in de gelijkspel-groep
+  const gewichten = {};
+  let totaalGewicht = 0;
+  gelijkspelIds.forEach(id => {
+    const hist = historisch[id] || 0;
+    const huidig = alleTellingen[id] || 0;
+    // Gewicht = historische stemmen + huidige stemmen (huidige tellen dubbel voor recency)
+    gewichten[id] = hist + huidig * 2;
+    totaalGewicht += gewichten[id];
+  });
+
+  // Fallback: als iedereen 0 historisch heeft, gelijk gewicht
+  if (totaalGewicht === 0) {
+    gelijkspelIds.forEach(id => { gewichten[id] = 1; totaalGewicht++; });
+  }
+
+  // Bouw popup HTML
+  const namen = gelijkspelIds.map(id => {
+    const naam = kamer.spelers?.[id]?.naam || '?';
+    const pct = Math.round((gewichten[id] / totaalGewicht) * 100);
+    return { id, naam, pct };
+  });
+
+  // Maak of hergebruik de popup overlay
+  let popup = document.getElementById('gelijkspel-popup');
+  if (!popup) {
+    popup = document.createElement('div');
+    popup.id = 'gelijkspel-popup';
+    popup.className = 'dode-bevestiging';
+    document.body.appendChild(popup);
+  }
+
+  popup.innerHTML = `
+    <div class="paneel" style="max-width: 380px; width: 100%;">
+      <h2 class="titel-middel" style="margin-bottom: 8px; color: var(--helder-rood);">⚖️ Gelijkspel!</h2>
+      <p class="tekst-sfeervol" style="margin-bottom: 16px;">
+        Meerdere spelers kregen evenveel stemmen. Kies hoe de lynch wordt bepaald:
+      </p>
+      <div style="background: rgba(201,162,39,0.05); border: 1px solid rgba(201,162,39,0.2); border-radius: 6px; padding: 12px; margin-bottom: 16px;">
+        ${namen.map(n => `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span style="font-family: 'Cinzel', serif; font-size: 0.85rem; color: var(--maanwit);">${n.naam}</span>
+            <span style="font-family: 'Crimson Text', serif; color: var(--licht-goud); font-size: 0.85rem;">${n.pct}% kans</span>
+          </div>
+        `).join('')}
+      </div>
+      <button class="knop knop-rood" style="margin-bottom: 10px;" onclick="voerRandomLynchUit(${JSON.stringify(gelijkspelIds)}, ${JSON.stringify(gewichten)}, ${totaalGewicht})">
+        🎲 Random (gewogen)
+      </button>
+      <p class="sectie-titel">Of kies zelf</p>
+      ${namen.map(n => `
+        <button class="knop knop-donker" style="margin-bottom: 8px;" onclick="kiesHandmatigGelijkspel('${n.id}')">
+          ⚔️ Lynch ${n.naam}
+        </button>
+      `).join('')}
+    </div>
+  `;
+  popup.classList.add('actief');
+}
+
+function voerRandomLynchUit(ids, gewichten, totaal) {
+  // Gewogen random selectie
+  let getal = Math.random() * totaal;
+  let gekozen = ids[0];
+  for (const id of ids) {
+    getal -= gewichten[id];
+    if (getal <= 0) { gekozen = id; break; }
+  }
+  sluitGelijkspelPopup();
+  staat.geselecteerdeLynch = gekozen;
+  const naam = staat.spel?.spelers?.[gekozen]?.naam || '?';
+  toonToast(`🎲 Het lot kiest: ${naam}`);
+  bevestigLynch();
+}
+
+function kiesHandmatigGelijkspel(id) {
+  sluitGelijkspelPopup();
+  staat.geselecteerdeLynch = id;
+  bevestigLynch();
+}
+
+function sluitGelijkspelPopup() {
+  const popup = document.getElementById('gelijkspel-popup');
+  if (popup) popup.classList.remove('actief');
 }
 
 function stopTimer() {
@@ -3173,7 +3475,16 @@ function updateLogWeergave() {
 }
 
 // ─── DOOD BERICHT (SPELER) ────────────────────────────────────────────────────
+// Twee fases:
+// 1. Nachtfase: speler hoort het geluid maar ziet NIET wie er dood is
+// 2. Dagfase (bij toonDagScherm): doodmelding wél getoond
+function speelDoodGeluidsignaal() {
+  // Enkel het geluid — geen visuele melding tijdens de nacht
+  speelDoodsgeluid();
+}
+
 function toonDoodBericht(kamer) {
+  // Alleen aanroepen bij overgang naar dagfase, niet tijdens nacht
   const spelerData = kamer.spelers?.[staat.spelerId];
   if (!spelerData || spelerData.levend) return;
   speelDoodsgeluid();
