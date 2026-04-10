@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<html lang="nl">
+<!--
+╔══════════════════════════════════════════════════════════════════════════════╗
+║           WEERWOLVEN VAN WAKKERDAM — SETUP INSTRUCTIES                       ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                              ║
+║  STAP 1: FIREBASE PROJECT AANMAKEN                                           ║
+║  ─────────────────────────────────                                           ║
+║  1. Ga naar https://console.firebase.google.com                              ║
+║  2. Klik op "Project toevoegen"                                              ║
+║  3. Geef het project een naam (bijv. "weerwolven-wakkerdam")                 ║
+║  4. Google Analytics: KAN UIT (niet nodig voor dit spel)                    ║
+║  5. Klik op "Project aanmaken"                                               ║
+║                                                                              ║
+║  STAP 2: REALTIME DATABASE INSCHAKELEN                                       ║
+║  ──────────────────────────────────────                                      ║
+║  1. In je Firebase console: klik op "Realtime Database" (links in menu)     ║
+║  2. Klik op "Database aanmaken"                                              ║
+║  3. Kies een regio (bijv. europe-west1 voor Nederland)                       ║
+║  4. Start in TESTMODUS (voor gemakkelijk testen tijdens de vakantie)         ║
+║     Let op: testmodus verloopt na 30 dagen. Daarna regels aanpassen.        ║
+║  5. Klik op "Gereed"                                                         ║
+║                                                                              ║
+║  STAP 3: WEB-APP REGISTREREN                                                 ║
+║  ───────────────────────────                                                 ║
+║  1. In Firebase console: klik op het tandwiel-icoon → Projectinstellingen   ║
+║  2. Scroll naar "Uw apps" → klik op het "</>" (web) icoon                   ║
+║  3. Geef de app een naam (bijv. "weerwolven-web")                            ║
+║  4. Vink "Firebase Hosting ook instellen" NIET aan (we gebruiken GitHub)    ║
+║  5. Klik op "App registreren"                                                ║
+║  6. KOPIEER de firebaseConfig object (zie voorbeeld hieronder)               ║
+║                                                                              ║
+║  STAP 4: FIREBASE CONFIG INVULLEN IN DIT BESTAND                            ║
+║  ─────────────────────────────────────────────────                           ║
+║  Zoek in dit bestand naar "JOUW FIREBASE CONFIG HIER" en vervang het        ║
+║  firebaseConfig object met jouw eigen gegevens:                              ║
+║                                                                              ║
+║  const firebaseConfig = {                                                    ║
+║    apiKey: "AIza...",                                                        ║
+║    authDomain: "jouw-project.firebaseapp.com",                              ║
+║    databaseURL: "https://jouw-project-default-rtdb.firebaseio.com",         ║
+║    projectId: "jouw-project",                                               ║
+║    storageBucket: "jouw-project.appspot.com",                               ║
+║    messagingSenderId: "123456789",                                           ║
+║    appId: "1:123456789:web:abc123"                                           ║
+║  };                                                                          ║
+║                                                                              ║
+║  STAP 5: DEPLOYEN OP GITHUB PAGES                                            ║
+║  ──────────────────────────────────                                          ║
+║  1. Maak een nieuw GitHub repository aan (bijv. "weerwolven")                ║
+║  2. Zet het repository op PUBLIC                                             ║
+║  3. Upload dit index.html bestand naar de root van het repository            ║
+║  4. Ga naar Settings → Pages                                                 ║
+║  5. Source: "Deploy from a branch"                                           ║
+║  6. Branch: "main" / "master", folder: "/ (root)"                           ║
+║  7. Klik op "Save"                                                           ║
+║  8. Na ~2 minuten is de app beschikbaar op:                                  ║
+║     https://[jouw-gebruikersnaam].github.io/[repository-naam]/              ║
+║                                                                              ║
+║  FIREBASE BEVEILIGINGSREGELS (na de vakantie):                               ║
+║  ─────────────────────────────────────────────                               ║
+║  Ga naar Realtime Database → Regels en plak:                                 ║
+║  {                                                                           ║
+║    "rules": {                                                                ║
+║      "rooms": {                                                              ║
+║        "$roomId": {                                                          ║
+║          ".read": true,                                                      ║
+║          ".write": true                                                      ║
+║        }                                                                     ║
+║      }                                                                       ║
+║    }                                                                         ║
+║  }                                                                           ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+-->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Weerwolven van Wakkerdam</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <style>
+    /* ═══════════════════════════════════════════════
+       CSS VARIABELEN & RESET
+    ═══════════════════════════════════════════════ */
+    :root {
+      --zwart: #0a0805;
+      --diep-zwart: #050402;
+      --bloedrood: #8b0000;
+      --helder-rood: #c0392b;
+      --goud: #c9a227;
+      --licht-goud: #e8c96a;
+      --maanwit: #f0e6d3;
+      --grijs: #3a3530;
+      --licht-grijs: #6b6158;
+      --kaarslicht: #ff9d3a;
+      --paars-zwart: #1a0f1e;
+      --nacht-blauw: #0d1117;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Crimson Text', Georgia, serif;
+      background: var(--diep-zwart);
+      color: var(--maanwit);
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+    }
+
+    /* ═══════════════════════════════════════════════
+       ACHTERGROND — KAARSFLIKKERING
+    ═══════════════════════════════════════════════ */
+    #bg-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM SYSTEEM
+    ═══════════════════════════════════════════════ */
+    .scherm {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: none;
+      flex-direction: column;
+      z-index: 10;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .scherm.actief {
+      display: flex;
+    }
+
+    .scherm-inhoud {
+      position: relative;
+      z-index: 2;
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ═══════════════════════════════════════════════
+       TYPOGRAFIE
+    ═══════════════════════════════════════════════ */
+    h1, h2, h3 {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+    }
+
+    .titel-groot {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.8rem, 6vw, 3rem);
+      font-weight: 900;
+      color: var(--goud);
+      text-shadow: 0 0 30px rgba(201,162,39,0.5), 0 2px 4px rgba(0,0,0,0.8);
+      line-height: 1.1;
+      letter-spacing: 0.05em;
+    }
+
+    .titel-middel {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.2rem, 4vw, 1.8rem);
+      font-weight: 600;
+      color: var(--licht-goud);
+      text-shadow: 0 0 20px rgba(201,162,39,0.4);
+    }
+
+    .tekst-sfeervol {
+      font-family: 'Crimson Text', serif;
+      font-size: clamp(1rem, 3.5vw, 1.3rem);
+      color: #c8b8a0;
+      line-height: 1.6;
+      font-style: italic;
+    }
+
+    /* ═══════════════════════════════════════════════
+       KNOPPEN
+    ═══════════════════════════════════════════════ */
+    .knop {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(0.9rem, 3.5vw, 1.1rem);
+      font-weight: 600;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: all 0.2s ease;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .knop::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.1);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .knop:active::after {
+      opacity: 1;
+    }
+
+    .knop-goud {
+      background: linear-gradient(135deg, #c9a227, #a07a10);
+      color: #1a0f00;
+      box-shadow: 0 4px 20px rgba(201,162,39,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+
+    .knop-rood {
+      background: linear-gradient(135deg, #8b0000, #5a0000);
+      color: var(--maanwit);
+      box-shadow: 0 4px 20px rgba(139,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .knop-donker {
+      background: linear-gradient(135deg, #2a1f14, #1a1208);
+      color: var(--maanwit);
+      border: 1px solid rgba(201,162,39,0.3);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    .knop-geest {
+      background: transparent;
+      color: var(--goud);
+      border: 1px solid rgba(201,162,39,0.5);
+    }
+
+    .knop:disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    /* ═══════════════════════════════════════════════
+       INVOERVELDEN
+    ═══════════════════════════════════════════════ */
+    .invoer {
+      font-family: 'Crimson Text', serif;
+      font-size: 1.2rem;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(201,162,39,0.3);
+      border-radius: 4px;
+      color: var(--maanwit);
+      padding: 14px 16px;
+      width: 100%;
+      min-height: 52px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .invoer:focus {
+      border-color: var(--goud);
+      background: rgba(201,162,39,0.05);
+    }
+
+    .invoer::placeholder {
+      color: rgba(240,230,211,0.3);
+    }
+
+    label {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      color: var(--licht-goud);
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .veld-groep {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       KAARTEN & PANELEN
+    ═══════════════════════════════════════════════ */
+    .paneel {
+      background: linear-gradient(135deg, rgba(30,20,10,0.9), rgba(15,10,5,0.95));
+      border: 1px solid rgba(201,162,39,0.2);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+
+    .scheidslijn {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(201,162,39,0.4), transparent);
+      margin: 16px 0;
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM 1: LOBBY
+    ═══════════════════════════════════════════════ */
+    #scherm-lobby {
+      background: radial-gradient(ellipse at 50% 30%, #1a0f05 0%, var(--diep-zwart) 70%);
+    }
+
+    .lobby-header {
+      text-align: center;
+      padding: 40px 20px 20px;
+    }
+
+    .logo-wolven {
+      font-size: 4rem;
+      margin-bottom: 10px;
+      display: block;
+      filter: drop-shadow(0 0 20px rgba(201,162,39,0.5));
+    }
+
+    .ondertitel {
+      font-family: 'Crimson Text', serif;
+      font-style: italic;
+      color: #8a7560;
+      font-size: 0.95rem;
+      letter-spacing: 0.1em;
+    }
+
+    .knop-keuze-rij {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       WACHTLIJST SPELERS
+    ═══════════════════════════════════════════════ */
+    .speler-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(201,162,39,0.05);
+      border: 1px solid rgba(201,162,39,0.15);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      transition: all 0.3s ease;
+    }
+
+    .speler-item.nieuw {
+      animation: spelerInkomend 0.5s ease;
+    }
+
+    @keyframes spelerInkomend {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .speler-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--bloedrood), #3d0000);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--goud);
+      flex-shrink: 0;
+    }
+
+    .speler-naam-tekst {
+      font-family: 'Crimson Text', serif;
+      font-size: 1.1rem;
+      color: var(--maanwit);
+      flex: 1;
+    }
+
+    .speler-host-badge {
+      font-family: 'Cinzel', serif;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--goud);
+      background: rgba(201,162,39,0.1);
+      border: 1px solid rgba(201,162,39,0.3);
+      border-radius: 3px;
+      padding: 2px 8px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       ROLBEHEER
+    ═══════════════════════════════════════════════ */
+    .rol-aanpassing {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(201,162,39,0.1);
+    }
+
+    .rol-aanpassing:last-child {
+      border-bottom: none;
+    }
+
+    .rol-naam-label {
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      color: var(--maanwit);
+    }
+
+    .tel-knoppen {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tel-knop {
+      width: 36px;
+      height: 36px;
+      border-radius: 4px;
+      background: rgba(201,162,39,0.15);
+      border: 1px solid rgba(201,162,39,0.3);
+      color: var(--goud);
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cinzel', serif;
+      min-height: unset;
+      width: 36px;
+      transition: all 0.2s;
+    }
+
+    .tel-knop:active {
+      background: rgba(201,162,39,0.3);
+    }
+
+    .tel-waarde {
+      font-family: 'Cinzel', serif;
+      font-size: 1.3rem;
+      color: var(--licht-goud);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .rol-telling {
+      font-family: 'Crimson Text', serif;
+      font-size: 0.9rem;
+      color: var(--licht-grijs);
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    .rol-telling.fout {
+      color: var(--helder-rood);
+    }
+
+    .kamer-code-display {
+      font-family: 'Cinzel', serif;
+      font-size: 3rem;
+      font-weight: 900;
+      color: var(--goud);
+      text-align: center;
+      letter-spacing: 0.3em;
+      text-shadow: 0 0 30px rgba(201,162,39,0.6);
+      padding: 16px;
+      background: rgba(201,162,39,0.05);
+      border: 1px solid rgba(201,162,39,0.3);
+      border-radius: 8px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM 2: ROLONTHULLING
+    ═══════════════════════════════════════════════ */
+    #scherm-rol {
+      background: radial-gradient(ellipse at 50% 50%, #1a0810 0%, var(--diep-zwart) 70%);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rol-kaart-container {
+      perspective: 1000px;
+      width: min(320px, 85vw);
+      height: min(480px, 70vh);
+      cursor: pointer;
+    }
+
+    .rol-kaart {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .rol-kaart.omgedraaid {
+      transform: rotateY(180deg);
+    }
+
+    .kaart-voor, .kaart-achter {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px;
+    }
+
+    .kaart-voor {
+      background: linear-gradient(145deg, #1a0f05, #0d0806);
+      border: 2px solid rgba(201,162,39,0.4);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8), inset 0 0 40px rgba(201,162,39,0.05);
+    }
+
+    .kaart-achter {
+      background: linear-gradient(145deg, #1e0a0a, #0d0404);
+      border: 2px solid rgba(139,0,0,0.6);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      transform: rotateY(180deg);
+    }
+
+    .kaart-achter.rol-burger { background: linear-gradient(145deg, #0f1a0a, #070d04); border-color: rgba(100,160,50,0.6); }
+    .kaart-achter.rol-weerwolf { background: linear-gradient(145deg, #1e0505, #0d0303); border-color: rgba(139,0,0,0.7); }
+    .kaart-achter.rol-ziener { background: linear-gradient(145deg, #0a0a1e, #040410); border-color: rgba(50,80,200,0.6); }
+    .kaart-achter.rol-heks { background: linear-gradient(145deg, #150a1e, #0a0412); border-color: rgba(120,50,180,0.6); }
+
+    .kaart-patroon {
+      font-size: 5rem;
+      opacity: 0.15;
+      margin-bottom: 20px;
+    }
+
+    .kaart-tik-tekst {
+      font-family: 'Crimson Text', serif;
+      font-style: italic;
+      color: rgba(201,162,39,0.5);
+      font-size: 0.9rem;
+      animation: pulseer 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseer {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    .rol-icoon {
+      font-size: 4.5rem;
+      margin-bottom: 16px;
+      filter: drop-shadow(0 0 15px currentColor);
+    }
+
+    .rol-naam {
+      font-family: 'Cinzel', serif;
+      font-size: 1.8rem;
+      font-weight: 900;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .rol-naam.burger-kleur { color: #7dc44a; }
+    .rol-naam.weerwolf-kleur { color: var(--helder-rood); }
+    .rol-naam.ziener-kleur { color: #5b9bd5; }
+    .rol-naam.heks-kleur { color: #b06fd4; }
+
+    .rol-beschrijving {
+      font-family: 'Crimson Text', serif;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: #c8b8a0;
+      text-align: center;
+      font-style: italic;
+    }
+
+    .verberg-bedekking {
+      position: absolute;
+      inset: 0;
+      background: var(--diep-zwart);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+
+    .verberg-bedekking.zichtbaar {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .rol-hint {
+      position: fixed;
+      bottom: 80px;
+      right: 20px;
+      background: rgba(10,8,5,0.9);
+      border: 1px solid rgba(201,162,39,0.3);
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      cursor: pointer;
+      z-index: 100;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    /* ═══════════════════════════════════════════════
+       NACHT → DAG OVERGANG
+    ═══════════════════════════════════════════════ */
+    #overgang-bedekking {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    #overgang-bedekking.actief {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    #overgang-bedekking.nacht {
+      background: radial-gradient(ellipse at 50% 30%, #0d1117 0%, #000000 100%);
+    }
+
+    #overgang-bedekking.dag {
+      background: radial-gradient(ellipse at 50% 20%, #ffedd0 0%, #ff9d3a 30%, #c05000 70%, #1a0800 100%);
+    }
+
+    .overgang-tekst {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .overgang-icoon {
+      font-size: 5rem;
+      display: block;
+      margin-bottom: 16px;
+      animation: draaiIcoon 2s ease-in-out;
+    }
+
+    @keyframes draaiIcoon {
+      from { transform: rotate(-20deg) scale(0.5); opacity: 0; }
+      to { transform: rotate(0deg) scale(1); opacity: 1; }
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM 3A: SPELLEIDER VIEW
+    ═══════════════════════════════════════════════ */
+    #scherm-spelleider {
+      background: radial-gradient(ellipse at 50% 0%, #150a00 0%, var(--diep-zwart) 60%);
+    }
+
+    .fase-balk {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(0,0,0,0.6);
+      border-bottom: 1px solid rgba(201,162,39,0.2);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .fase-indicator {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+
+    .fase-indicator.nacht {
+      background: rgba(13,17,23,0.8);
+      border: 1px solid rgba(100,120,200,0.4);
+      color: #aabfe8;
+    }
+
+    .fase-indicator.dag {
+      background: rgba(80,40,0,0.8);
+      border: 1px solid rgba(201,162,39,0.4);
+      color: var(--licht-goud);
+    }
+
+    .ronde-teller {
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      color: var(--licht-grijs);
+    }
+
+    /* Speler kaartjes in spelleider view */
+    .spelers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .speler-kaart {
+      background: rgba(30,20,10,0.7);
+      border: 1px solid rgba(201,162,39,0.15);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .speler-kaart.geselecteerd {
+      border-color: var(--goud);
+      background: rgba(201,162,39,0.1);
+      box-shadow: 0 0 15px rgba(201,162,39,0.3);
+    }
+
+    .speler-kaart.dood {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .speler-kaart.dood::after {
+      content: '✝';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 2rem;
+      color: var(--helder-rood);
+      opacity: 0.6;
+    }
+
+    .speler-kaart-naam {
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      color: var(--maanwit);
+      text-align: center;
+    }
+
+    .speler-kaart-rol {
+      font-family: 'Crimson Text', serif;
+      font-size: 0.8rem;
+      color: var(--licht-grijs);
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    .speler-kaart-stem {
+      text-align: center;
+      font-family: 'Cinzel', serif;
+      font-size: 0.75rem;
+      color: var(--goud);
+      margin-top: 4px;
+    }
+
+    /* Script tekst */
+    .script-tekst {
+      font-family: 'Crimson Text', serif;
+      font-style: italic;
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: #c8b8a0;
+      background: rgba(201,162,39,0.03);
+      border-left: 3px solid rgba(201,162,39,0.3);
+      padding: 12px 16px;
+      border-radius: 0 4px 4px 0;
+      margin: 12px 0;
+    }
+
+    /* Nachtfase acties */
+    .nacht-actie-sectie {
+      margin-bottom: 20px;
+    }
+
+    .nacht-actie-titel {
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: var(--licht-goud);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .actie-gedaan {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #3d8b3d;
+      color: white;
+      font-size: 0.7rem;
+      text-align: center;
+      line-height: 18px;
+    }
+
+    /* Heks drankjes */
+    .drankje-knop {
+      flex: 1;
+      padding: 10px;
+      font-size: 0.85rem;
+      min-height: 44px;
+    }
+
+    /* Timer */
+    .timer-display {
+      font-family: 'Cinzel', serif;
+      font-size: 2.5rem;
+      font-weight: 900;
+      text-align: center;
+      color: var(--goud);
+      text-shadow: 0 0 20px rgba(201,162,39,0.5);
+    }
+
+    .timer-display.kritiek {
+      color: var(--helder-rood);
+      animation: timerKritiek 1s ease-in-out infinite;
+    }
+
+    @keyframes timerKritiek {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM 3B: SPELER NACHT VIEW
+    ═══════════════════════════════════════════════ */
+    #scherm-nacht-speler {
+      background: radial-gradient(ellipse at 50% 20%, #0d1117 0%, #000000 100%);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .maan-container {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .maan-icoon {
+      font-size: 6rem;
+      display: block;
+      animation: maanDrijven 4s ease-in-out infinite;
+      filter: drop-shadow(0 0 30px rgba(173,216,230,0.5));
+    }
+
+    @keyframes maanDrijven {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-15px); }
+    }
+
+    .nacht-titel {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.5rem, 5vw, 2.2rem);
+      font-weight: 900;
+      color: #aabfe8;
+      text-shadow: 0 0 30px rgba(170,191,232,0.4);
+      margin: 20px 0 12px;
+    }
+
+    .sterren-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .ster {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: sterFlikkeren var(--duur, 3s) var(--vertraging, 0s) ease-in-out infinite;
+    }
+
+    @keyframes sterFlikkeren {
+      0%, 100% { opacity: 0.2; }
+      50% { opacity: 1; }
+    }
+
+    /* ═══════════════════════════════════════════════
+       SCHERM 3C: SPELER DAG VIEW — STEMMEN
+    ═══════════════════════════════════════════════ */
+    #scherm-dag-speler {
+      background: radial-gradient(ellipse at 50% 0%, #2a1500 0%, #0d0803 60%);
+    }
+
+    .stem-knop {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: rgba(30,20,10,0.7);
+      border: 1px solid rgba(201,162,39,0.15);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+      text-align: left;
+    }
+
+    .stem-knop:active {
+      background: rgba(201,162,39,0.1);
+    }
+
+    .stem-knop.eigen-stem {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .stem-knop.al-gestemd {
+      border-color: var(--bloedrood);
+      background: rgba(139,0,0,0.1);
+    }
+
+    .stem-balk-container {
+      flex: 1;
+      margin: 0 12px;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .stem-balk {
+      height: 100%;
+      background: linear-gradient(90deg, var(--bloedrood), var(--helder-rood));
+      border-radius: 2px;
+      transition: width 0.5s ease;
+    }
+
+    .stem-count {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      color: var(--goud);
+      min-width: 24px;
+      text-align: right;
+    }
+
+    /* ═══════════════════════════════════════════════
+       WINST/VERLIES SCHERM
+    ═══════════════════════════════════════════════ */
+    #scherm-einde {
+      background: radial-gradient(ellipse at 50% 50%, #2a0a0a 0%, var(--diep-zwart) 70%);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .einde-animatie {
+      animation: eindePulseer 1s ease-out;
+    }
+
+    @keyframes eindePulseer {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .winnaar-icoon {
+      font-size: 6rem;
+      text-align: center;
+      display: block;
+      margin-bottom: 16px;
+      filter: drop-shadow(0 0 30px var(--goud));
+    }
+
+    .rol-onthulling-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(30,20,10,0.5);
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .onthulling-rol {
+      font-size: 1.3rem;
+    }
+
+    .onthulling-naam {
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      color: var(--maanwit);
+      flex: 1;
+    }
+
+    .onthulling-rol-naam {
+      font-family: 'Crimson Text', serif;
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+
+    /* ═══════════════════════════════════════════════
+       OVERIGE UTILITIES
+    ═══════════════════════════════════════════════ */
+    .melding {
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-family: 'Crimson Text', serif;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
+      animation: meldingInkomend 0.3s ease;
+    }
+
+    @keyframes meldingInkomend {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .melding-fout {
+      background: rgba(139,0,0,0.3);
+      border: 1px solid rgba(139,0,0,0.5);
+      color: #ff9999;
+    }
+
+    .melding-succes {
+      background: rgba(50,100,50,0.3);
+      border: 1px solid rgba(50,100,50,0.5);
+      color: #99cc99;
+    }
+
+    .melding-info {
+      background: rgba(201,162,39,0.1);
+      border: 1px solid rgba(201,162,39,0.3);
+      color: var(--licht-goud);
+    }
+
+    .laden-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(201,162,39,0.2);
+      border-top-color: var(--goud);
+      border-radius: 50%;
+      animation: draai 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes draai {
+      to { transform: rotate(360deg); }
+    }
+
+    .schud-animatie {
+      animation: schud 0.5s ease-in-out;
+    }
+
+    @keyframes schud {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+
+    .rood-oplichten {
+      animation: roodOplichten 0.8s ease-in-out;
+    }
+
+    @keyframes roodOplichten {
+      0%, 100% { background-color: transparent; }
+      50% { background-color: rgba(139,0,0,0.5); }
+    }
+
+    .geluid-knop {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 200;
+      background: rgba(10,8,5,0.8);
+      border: 1px solid rgba(201,162,39,0.2);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    /* Scrollbare secties */
+    .scroll-sectie {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 10px;
+      background: rgba(30,20,10,0.6);
+      border: 1px solid rgba(201,162,39,0.15);
+      border-radius: 4px;
+      font-family: 'Cinzel', serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      color: var(--licht-grijs);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .tab.actief {
+      background: rgba(201,162,39,0.15);
+      border-color: rgba(201,162,39,0.4);
+      color: var(--licht-goud);
+    }
+
+    .tab-inhoud {
+      display: none;
+    }
+
+    .tab-inhoud.actief {
+      display: block;
+    }
+
+    /* Wacht scherm */
+    #scherm-wacht {
+      background: radial-gradient(ellipse at 50% 50%, #1a0f05 0%, var(--diep-zwart) 70%);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* Dood bericht */
+    .dood-bericht-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+
+    .dood-bericht-overlay.actief {
+      display: flex;
+      animation: schud 0.6s ease-in-out, roodOplichten 0.8s ease-in-out;
+    }
+
+    /* Separator-groep titels */
+    .sectie-titel {
+      font-family: 'Cinzel', serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--licht-grijs);
+      margin: 16px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sectie-titel::before,
+    .sectie-titel::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(201,162,39,0.2);
+    }
+
+    /* Meld dode speler popup */
+    .dode-bevestiging {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background: rgba(0,0,0,0.9);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .dode-bevestiging.actief {
+      display: flex;
+    }
+
+    /* Rol hint popup */
+    .rol-popup {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .rol-popup.actief {
+      display: flex;
+    }
+
+    /* Toast melding */
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 600;
+      background: rgba(10,8,5,0.95);
+      border: 1px solid rgba(201,162,39,0.4);
+      border-radius: 8px;
+      padding: 12px 24px;
+      font-family: 'Crimson Text', serif;
+      font-size: 1rem;
+      color: var(--maanwit);
+      text-align: center;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      max-width: 90vw;
+    }
+
+    .toast.zichtbaar {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════
+     ACHTERGROND CANVAS (kaarseffect)
+════════════════════════════════════════════════ -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- ════════════════════════════════════════════════
+     GLOBALE UI ELEMENTEN
+════════════════════════════════════════════════ -->
+<button class="geluid-knop" id="geluid-knop" title="Geluid aan/uit">🔊</button>
+
+<div id="toast" class="toast"></div>
+
+<!-- Rol hint popup (altijd beschikbaar na rolonthulling) -->
+<div class="rol-popup" id="rol-popup">
+  <div class="paneel" style="max-width: 320px; width: 100%; text-align: center;">
+    <div id="popup-rol-icoon" style="font-size: 3rem; margin-bottom: 12px;"></div>
+    <div id="popup-rol-naam" class="titel-middel" style="margin-bottom: 12px;"></div>
+    <div id="popup-rol-beschrijving" class="tekst-sfeervol"></div>
+    <div class="scheidslijn"></div>
+    <button class="knop knop-donker" onclick="sluitRolPopup()">Sluiten</button>
+  </div>
+</div>
+
+<!-- Dood bericht overlay -->
+<div class="dood-bericht-overlay" id="dood-bericht">
+  <div style="text-align: center; padding: 24px;">
+    <div style="font-size: 5rem; margin-bottom: 16px;">💀</div>
+    <h2 class="titel-groot" style="color: var(--helder-rood); margin-bottom: 12px;">Je bent dood!</h2>
+    <p id="dood-omschrijving" class="tekst-sfeervol" style="margin-bottom: 24px;"></p>
+    <button class="knop knop-donker" onclick="sluitDoodBericht()">Ik begrijp het...</button>
+  </div>
+</div>
+
+<!-- Overgang bedekking -->
+<div id="overgang-bedekking">
+  <div class="overgang-tekst">
+    <span class="overgang-icoon" id="overgang-icoon"></span>
+    <h2 class="titel-groot" id="overgang-titel"></h2>
+    <p class="tekst-sfeervol" id="overgang-subtekst"></p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 1A: LOBBY KEUZE
+════════════════════════════════════════════════ -->
+<div id="scherm-lobby" class="scherm actief">
+  <div class="scherm-inhoud" style="max-width: 480px; margin: 0 auto; width: 100%;">
+    <div class="lobby-header">
+      <span class="logo-wolven">🐺</span>
+      <h1 class="titel-groot">Weerwolven</h1>
+      <h2 style="font-family: 'Cinzel', serif; color: var(--licht-goud); font-size: 1rem; font-weight: 400; margin-top: 4px;">van Wakkerdam</h2>
+      <p class="ondertitel" style="margin-top: 12px;">Het dorp slaapt... maar de wolven waken</p>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px;">
+      <button class="knop knop-goud" onclick="toonScherm('scherm-host-lobby')" style="font-size: 1.1rem; padding: 18px;">
+        🦉 Ik ben de Spelleider
+      </button>
+      <button class="knop knop-donker" onclick="toonScherm('scherm-speler-lobby')" style="font-size: 1.1rem; padding: 18px;">
+        👤 Ik ben een Speler
+      </button>
+    </div>
+
+    <p class="tekst-sfeervol" style="text-align: center; margin-top: 24px; font-size: 0.85rem; color: #5a4f44;">
+      ∙ Weerwolven van Wakkerdam ∙<br>Een spel voor 8–20 spelers
+    </p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 1B: HOST LOBBY
+════════════════════════════════════════════════ -->
+<div id="scherm-host-lobby" class="scherm">
+  <div class="scherm-inhoud" style="max-width: 480px; margin: 0 auto; width: 100%;">
+
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
+      <button class="knop knop-geest" style="width: auto; padding: 8px 16px;" onclick="toonScherm('scherm-lobby')">← Terug</button>
+      <h2 class="titel-middel">Spelleider</h2>
+    </div>
+
+    <div id="host-setup" class="paneel">
+      <p class="tekst-sfeervol" style="margin-bottom: 16px;">Maak een kamer aan voor het dorp van Wakkerdam.</p>
+      <button class="knop knop-goud" onclick="maakKamer()" id="maak-kamer-knop">
+        🏰 Kamer aanmaken
+      </button>
+    </div>
+
+    <!-- Getoond na kamer aanmaken -->
+    <div id="host-kamer-actief" style="display: none;">
+      <div class="paneel" style="margin-bottom: 16px; text-align: center;">
+        <p class="sectie-titel" style="margin-top: 0;">Kamercode</p>
+        <div class="kamer-code-display" id="host-kamer-code">----</div>
+        <p class="tekst-sfeervol" style="margin-top: 8px; font-size: 0.85rem;">Deel deze code met de spelers</p>
+      </div>
+
+      <div class="paneel" style="margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <p class="sectie-titel" style="margin: 0;">Spelers</p>
+          <span id="speler-teller" class="ronde-teller">0 spelers</span>
+        </div>
+        <div id="wachtlijst-spelers"></div>
+      </div>
+
+      <!-- Rol aanpassingen -->
+      <div class="paneel" style="margin-bottom: 16px;">
+        <p class="sectie-titel" style="margin-top: 0;">Rolverdeling aanpassen</p>
+        <div class="rol-aanpassing">
+          <span class="rol-naam-label">🐺 Weerwolven</span>
+          <div class="tel-knoppen">
+            <button class="tel-knop" onclick="wijzigRol('weerwolven', -1)">−</button>
+            <span class="tel-waarde" id="tel-weerwolven">3</span>
+            <button class="tel-knop" onclick="wijzigRol('weerwolven', 1)">+</button>
+          </div>
+        </div>
+        <div class="rol-aanpassing">
+          <span class="rol-naam-label">🔮 Zieners</span>
+          <div class="tel-knoppen">
+            <button class="tel-knop" onclick="wijzigRol('zieners', -1)">−</button>
+            <span class="tel-waarde" id="tel-zieners">1</span>
+            <button class="tel-knop" onclick="wijzigRol('zieners', 1)">+</button>
+          </div>
+        </div>
+        <div class="rol-aanpassing">
+          <span class="rol-naam-label">🧪 Heksen</span>
+          <div class="tel-knoppen">
+            <button class="tel-knop" onclick="wijzigRol('heksen', -1)">−</button>
+            <span class="tel-waarde" id="tel-heksen">1</span>
+            <button class="tel-knop" onclick="wijzigRol('heksen', 1)">+</button>
+          </div>
+        </div>
+        <p id="rol-telling-tekst" class="rol-telling">Burgers: 8 | Totaal: 13</p>
+      </div>
+
+      <div id="host-melding"></div>
+
+      <button class="knop knop-rood" id="start-spel-knop" onclick="startSpel()" disabled>
+        🐺 Spel starten
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 1C: SPELER LOBBY
+════════════════════════════════════════════════ -->
+<div id="scherm-speler-lobby" class="scherm">
+  <div class="scherm-inhoud" style="max-width: 480px; margin: 0 auto; width: 100%;">
+
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
+      <button class="knop knop-geest" style="width: auto; padding: 8px 16px;" onclick="toonScherm('scherm-lobby')">← Terug</button>
+      <h2 class="titel-middel">Deelnemen</h2>
+    </div>
+
+    <div class="paneel">
+      <div class="veld-groep">
+        <label for="invoer-naam">Jouw naam</label>
+        <input type="text" id="invoer-naam" class="invoer" placeholder="Bijv. Oma Riet" maxlength="20" autocomplete="off">
+      </div>
+      <div class="veld-groep">
+        <label for="invoer-code">Kamercode</label>
+        <input type="text" id="invoer-code" class="invoer" placeholder="1234" maxlength="4" pattern="[0-9]*" inputmode="numeric">
+      </div>
+      <div id="speler-melding"></div>
+      <button class="knop knop-goud" onclick="sluitAan()" id="sluit-aan-knop">
+        🚪 Deelnemen aan het dorp
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 1D: SPELER WACHT OP START
+════════════════════════════════════════════════ -->
+<div id="scherm-wacht" class="scherm">
+  <div class="scherm-inhoud" style="align-items: center; justify-content: center; text-align: center;">
+    <span style="font-size: 5rem; margin-bottom: 20px; display: block;">🏡</span>
+    <h2 class="titel-middel" style="margin-bottom: 16px;">Je bent in het dorp!</h2>
+    <p class="tekst-sfeervol" id="wacht-naam-tekst" style="margin-bottom: 24px;"></p>
+    <div class="laden-spinner"></div>
+    <p class="tekst-sfeervol" style="margin-top: 16px; font-size: 0.9rem;">Wacht op de spelleider...</p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 2: ROLONTHULLING
+════════════════════════════════════════════════ -->
+<div id="scherm-rol" class="scherm">
+  <!-- Sterren achtergrond -->
+  <div class="sterren-container" id="sterren-container"></div>
+
+  <!-- Rol icoontje (altijd zichtbaar) -->
+  <div class="rol-hint" id="rol-hint-knop" onclick="toonRolPopup()" style="display: none;" title="Bekijk jouw rol">
+    <span id="rol-hint-icoon">🎭</span>
+  </div>
+
+  <div class="scherm-inhoud" style="align-items: center; justify-content: center; gap: 20px;">
+    <div style="text-align: center;">
+      <h2 class="titel-groot" style="margin-bottom: 8px;">Jouw Lot</h2>
+      <p class="tekst-sfeervol">Tik de kaart om jouw rol te onthullen</p>
+    </div>
+
+    <div class="rol-kaart-container" id="rol-kaart-container">
+      <div class="rol-kaart" id="rol-kaart">
+        <!-- Voorkant (geheim) -->
+        <div class="kaart-voor">
+          <span class="kaart-patroon">🐺</span>
+          <p class="kaart-tik-tekst">Tik om te onthullen</p>
+        </div>
+        <!-- Achterkant (rol) -->
+        <div class="kaart-achter" id="kaart-achterkant">
+          <div class="rol-icoon" id="kaart-rol-icoon"></div>
+          <div class="rol-naam" id="kaart-rol-naam"></div>
+          <div class="scheidslijn" style="width: 100%;"></div>
+          <div class="rol-beschrijving" id="kaart-rol-beschrijving"></div>
+        </div>
+        <!-- Verberg bedekking -->
+        <div class="verberg-bedekking" id="verberg-bedekking">👁</div>
+      </div>
+    </div>
+
+    <div style="text-align: center;">
+      <button class="knop knop-donker" id="verberg-knop" style="opacity: 0; pointer-events: none;" onclick="verbergRol()">
+        👁 Verbergen
+      </button>
+    </div>
+
+    <p class="tekst-sfeervol" style="text-align: center; font-size: 0.85rem;">
+      Zorg dat niemand anders meekijkt
+    </p>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 3A: SPELLEIDER VIEW
+════════════════════════════════════════════════ -->
+<div id="scherm-spelleider" class="scherm">
+  <div class="fase-balk">
+    <div class="fase-indicator" id="fase-indicator">🌙 Nacht</div>
+    <div class="ronde-teller" id="ronde-teller">Ronde 1</div>
+    <button class="knop knop-geest" style="width: auto; padding: 6px 12px; font-size: 0.75rem;" onclick="toonScherm('scherm-spelleider-tabs')">← Terug</button>
+  </div>
+
+  <div class="scherm-inhoud" style="max-width: 600px; margin: 0 auto; width: 100%; padding-top: 8px;">
+
+    <!-- Tabs: Nacht / Dag / Spelers -->
+    <div class="tabs">
+      <button class="tab actief" id="tab-fase" onclick="wisselTab('fase')">📋 Fase</button>
+      <button class="tab" id="tab-spelers-overzicht" onclick="wisselTab('spelers')">👥 Spelers</button>
+      <button class="tab" id="tab-log" onclick="wisselTab('log')">📜 Log</button>
+    </div>
+
+    <!-- Tab: Fase (nacht- of dagacties) -->
+    <div class="tab-inhoud actief scroll-sectie" id="tab-inhoud-fase" style="max-height: calc(100vh - 160px);">
+
+      <!-- Sfeer script -->
+      <div id="script-container">
+        <p class="script-tekst" id="script-tekst"></p>
+      </div>
+
+      <!-- NACHT FASE ACTIES -->
+      <div id="nacht-fase-acties">
+        <div class="nacht-actie-sectie">
+          <div class="nacht-actie-titel">🐺 Stap 1: Weerwolven kiezen een slachtoffer</div>
+          <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Vraag de weerwolven fluisterend wie ze willen doden. Tik dan op het slachtoffer:</p>
+          <div id="weerwolf-slachtoffer-keuze" class="spelers-grid"></div>
+          <button class="knop knop-rood" id="bevestig-weerwolf-knop" onclick="bevestigWeerwolfSlachtoffer()" disabled style="margin-top: 8px;">
+            Bevestig slachtoffer weerwolven
+          </button>
+        </div>
+
+        <div class="scheidslijn"></div>
+
+        <div class="nacht-actie-sectie">
+          <div class="nacht-actie-titel">🔮 Stap 2: Ziener bekijkt iemand</div>
+          <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Vraag de ziener fluisterend wie hij/zij wil zien. Tik op de speler om de rol te onthullen (fluister terug):</p>
+          <div id="ziener-keuze-grid" class="spelers-grid"></div>
+          <div id="ziener-resultaat" style="display: none;" class="melding melding-info"></div>
+        </div>
+
+        <div class="scheidslijn"></div>
+
+        <div class="nacht-actie-sectie">
+          <div class="nacht-actie-titel">🧪 Stap 3: Heks gebruikt eventueel een drankje</div>
+          <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Het weerwolf-slachtoffer: <strong id="heks-slachtoffer-naam" style="color: var(--helder-rood);">—</strong></p>
+          <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+            <button class="knop knop-donker drankje-knop" id="heks-levensdrankje-knop" onclick="heksLevensdrankje()">
+              ✨ Levensdrankje
+            </button>
+            <button class="knop knop-rood drankje-knop" id="heks-gifdrankje-knop" onclick="toonHeksGifKeuze()">
+              ☠️ Gifdrankje
+            </button>
+          </div>
+          <div id="heks-gif-keuze" style="display: none;">
+            <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 8px;">Wie vergiftigt de heks?</p>
+            <div id="heks-gif-grid" class="spelers-grid"></div>
+          </div>
+          <div id="heks-resultaat" class="melding melding-info" style="display: none;"></div>
+        </div>
+
+        <div class="scheidslijn"></div>
+
+        <button class="knop knop-goud" onclick="eindNacht()" id="eind-nacht-knop" style="margin-top: 8px;">
+          🌅 Nacht beëindigen → Dag
+        </button>
+      </div>
+
+      <!-- DAG FASE ACTIES -->
+      <div id="dag-fase-acties" style="display: none;">
+        <div style="text-align: center; margin-bottom: 16px;">
+          <div class="timer-display" id="spelleider-timer">5:00</div>
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button class="knop knop-donker" style="flex: 1;" onclick="stelTimerIn()">⏱ Timer instellen</button>
+            <button class="knop knop-goud" style="flex: 1;" id="timer-start-knop" onclick="toggleTimer()">▶ Start</button>
+          </div>
+        </div>
+
+        <div class="nacht-actie-titel">🗳️ Stemresultaten (live)</div>
+        <div id="dag-stemmen-overzicht"></div>
+
+        <div class="scheidslijn"></div>
+
+        <div class="nacht-actie-titel">⚖️ Lynch uitvoeren</div>
+        <p class="tekst-sfeervol" style="font-size: 0.85rem; margin-bottom: 10px;">Tik op de speler die gelinchd moet worden:</p>
+        <div id="lynch-keuze-grid" class="spelers-grid"></div>
+        <button class="knop knop-rood" id="bevestig-lynch-knop" onclick="bevestigLynch()" disabled style="margin-top: 8px;">
+          ⚔️ Lynch uitvoeren
+        </button>
+
+        <div class="scheidslijn"></div>
+
+        <button class="knop knop-donker" onclick="eindDag()" style="margin-top: 8px;">
+          🌙 Dag beëindigen → Nacht
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab: Spelers overzicht -->
+    <div class="tab-inhoud scroll-sectie" id="tab-inhoud-spelers" style="max-height: calc(100vh - 160px);">
+      <div id="alle-spelers-overzicht"></div>
+    </div>
+
+    <!-- Tab: Log -->
+    <div class="tab-inhoud scroll-sectie" id="tab-inhoud-log" style="max-height: calc(100vh - 160px);">
+      <div id="spel-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 3B: SPELER NACHT VIEW
+════════════════════════════════════════════════ -->
+<div id="scherm-nacht-speler" class="scherm">
+  <div class="sterren-container" id="nacht-sterren"></div>
+
+  <!-- Rol icoontje -->
+  <div class="rol-hint" id="nacht-rol-hint" onclick="toonRolPopup()" style="display: none;">
+    <span id="nacht-rol-icoon">🎭</span>
+  </div>
+
+  <div class="scherm-inhoud" style="align-items: center; justify-content: center; text-align: center;">
+    <div class="maan-container">
+      <span class="maan-icoon">🌕</span>
+      <h2 class="nacht-titel">Het dorp slaapt...</h2>
+      <p class="tekst-sfeervol" style="max-width: 280px; margin: 0 auto;">
+        Doe je ogen dicht. De duisternis valt over Wakkerdam.<br>
+        De nacht heeft zijn geheimen.
+      </p>
+      <div style="margin-top: 30px;">
+        <div class="laden-spinner" style="border-top-color: #aabfe8; border-color: rgba(170,191,232,0.2);"></div>
+        <p style="font-family: 'Crimson Text', serif; font-style: italic; color: #4a5f8a; font-size: 0.9rem; margin-top: 12px;">
+          Wacht op de spelleider...
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 3C: SPELER DAG VIEW
+════════════════════════════════════════════════ -->
+<div id="scherm-dag-speler" class="scherm">
+  <!-- Rol icoontje -->
+  <div class="rol-hint" id="dag-rol-hint" onclick="toonRolPopup()" style="display: none;">
+    <span id="dag-rol-icoon">🎭</span>
+  </div>
+
+  <div class="scherm-inhoud" style="max-width: 480px; margin: 0 auto; width: 100%;">
+
+    <div style="text-align: center; padding: 16px 0;">
+      <h2 class="titel-middel" style="color: var(--licht-goud);">🌅 De dag breekt aan</h2>
+      <p class="tekst-sfeervol" style="font-size: 0.9rem; margin-top: 8px;" id="dag-nieuws"></p>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <div class="nacht-actie-titel" style="margin: 0;">🗳️ Stem op de verdachte</div>
+      <div class="timer-display" id="speler-timer" style="font-size: 1.5rem;">—</div>
+    </div>
+
+    <div id="stem-lijst"></div>
+
+    <div id="speler-al-gestemd" style="display: none;" class="melding melding-succes">
+      ✓ Je stem is uitgebracht. Wacht op de beslissing...
+    </div>
+
+    <div id="speler-dood-bericht" style="display: none;" class="melding melding-fout">
+      ✝ Je bent dood. Je kunt niet meer stemmen, maar mag het spel nog volgen.
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 4: SPELLEIDER TABS (overzicht)
+════════════════════════════════════════════════ -->
+<div id="scherm-spelleider-tabs" class="scherm" style="display: none;">
+  <!-- Redirect - dit scherm wordt niet echt gebruikt -->
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SCHERM 5: EINDE
+════════════════════════════════════════════════ -->
+<div id="scherm-einde" class="scherm">
+  <div class="scherm-inhoud einde-animatie" style="align-items: center; justify-content: center; max-width: 480px; margin: 0 auto; width: 100%;">
+    <span class="winnaar-icoon" id="einde-icoon">🏆</span>
+    <h1 class="titel-groot" id="einde-titel" style="text-align: center; margin-bottom: 8px;"></h1>
+    <p class="tekst-sfeervol" id="einde-subtekst" style="text-align: center; margin-bottom: 24px;"></p>
+
+    <div class="paneel" style="width: 100%; margin-bottom: 20px;">
+      <p class="sectie-titel" style="margin-top: 0;">Alle rollen onthuld</p>
+      <div id="rol-onthulling-lijst"></div>
+    </div>
+
+    <button class="knop knop-goud" onclick="nieuwSpel()">
+      🐺 Nieuw spel starten
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     FIREBASE SDK
+════════════════════════════════════════════════ -->
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getDatabase, ref, set, get, onValue, update, push, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+  /* ════════════════════════════════════════════════
+     !! JOUW FIREBASE CONFIG HIER !!
+     Vervang dit object met jouw eigen Firebase configuratie.
+     Zie de setup instructies bovenaan dit bestand.
+  ════════════════════════════════════════════════ */
+  const firebaseConfig = {
+    apiKey: "AIzaSyDHcxFDtitwyGto_1FnbCxTuBfYmrduM-0",
+    authDomain: "weerwolven-van-wakkerdam-8be9d.firebaseapp.com",
+    databaseURL: "https://weerwolven-van-wakkerdam-8be9d-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "weerwolven-van-wakkerdam-8be9d",
+    storageBucket: "weerwolven-van-wakkerdam-8be9d.firebasestorage.app",
+    messagingSenderId: "528746082537",
+    appId: "1:528746082537:web:c9c28b4beb8e56f688c078",
+    measurementId: "G-XJKRJY540M"
+};
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // Exporteer naar globale scope voor gebruik buiten module
+  window._db = db;
+  window._dbRef = ref;
+  window._dbSet = set;
+  window._dbGet = get;
+  window._dbOnValue = onValue;
+  window._dbUpdate = update;
+  window._dbPush = push;
+  window._dbRemove = remove;
+
+  console.log('Firebase geladen ✓');
+  window._firebaseGeladen = true;
+  window.dispatchEvent(new Event('firebaseGeladen'));
+</script>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════════
+   WEERWOLVEN VAN WAKKERDAM — HOOFD SPELLOGICA
+════════════════════════════════════════════════════════════════════════════ */
+
+// ─── GLOBALE STAAT ───────────────────────────────────────────────────────────
+const staat = {
+  isHost: false,
+  spelerId: null,          // Unieke ID van deze speler
+  spelerNaam: null,        // Naam van deze speler
+  kamerCode: null,         // Actieve kamercode
+  mijnRol: null,           // Rol van deze speler
+  spel: null,              // Volledige spelstatus uit Firebase
+  geluidAan: true,
+  // Tijdelijke selecties (spelleider)
+  geselecteerdeWeerwolfSlachtoffer: null,
+  geselecteerdeZienerSpeler: null,
+  geselecteerdeGifSlachtoffer: null,
+  geselecteerdeLynch: null,
+  weerwolfActieDone: false,
+  heksLevensGebruikt: false, // Of het levensdrankje al gebruikt is
+  heksGifGebruikt: false,    // Of het gifdrankje al gebruikt is
+  timerInterval: null,
+  timerSecondes: 300,
+  timerLoopt: false,
+  logEntries: [],
+  dagNieuwsGetoond: false,
+  // Firebase listeners opruimen
+  spelListener: null,
+};
+
+// ─── ROL DEFINITIES ─────────────────────────────────────────────────────────
+const ROL_INFO = {
+  burger: {
+    naam: 'Burger',
+    icoon: '🏘️',
+    klasse: 'burger-kleur',
+    kaartKlasse: 'rol-burger',
+    beschrijving: 'Jij bent een eerlijk dorpsbewoner van Wakkerdam. Overdag debatteer je, stem je, en probeer je de weerwolven te ontmaskeren. \'s Nachts slaap je — en hoop je de volgende ochtend nog te leven.',
+    team: 'dorp'
+  },
+  weerwolf: {
+    naam: 'Weerwolf',
+    icoon: '🐺',
+    klasse: 'weerwolf-kleur',
+    kaartKlasse: 'rol-weerwolf',
+    beschrijving: 'Jij bent een weerwolf! \'s Nachts jaag je samen met de andere wolven op een slachtoffer. Overdag doe je alsof je een gewone burger bent. Voorkom dat het dorp jou ontmaskert.',
+    team: 'wolven'
+  },
+  ziener: {
+    naam: 'Ziener',
+    icoon: '🔮',
+    klasse: 'ziener-kleur',
+    kaartKlasse: 'rol-ziener',
+    beschrijving: 'Jij bezit het gave der tweede gezicht. Elke nacht kun je de ware aard van één persoon kennen. Gebruik deze kennis wijs — wie vertrouw jij genoeg om te onthullen wat jij weet?',
+    team: 'dorp'
+  },
+  heks: {
+    naam: 'Heks',
+    icoon: '🧙‍♀️',
+    klasse: 'heks-kleur',
+    kaartKlasse: 'rol-heks',
+    beschrijving: 'Jij bent de dorpsheks. Je hebt twee drankjes: één levensdrankje (redt het weerwolf-slachtoffer) en één gifdrankje (doodt iemand naar keuze). Elk drankje mag je slechts één keer per spel gebruiken. Gebruik ze wijs.',
+    team: 'dorp'
+  }
+};
+
+// ─── SFEER SCRIPTS ─────────────────────────────────────────────────────────
+// Meerdere varianten per fase, zodat elk spel anders voelt
+const SCRIPTS_NACHT = [
+  "De klok slaat middernacht. Een koude wind trekt door de straten van Wakkerdam. De haardvuren doven, de luiken sluiten, en één voor één verdwijnen de lichten. Het dorp slaapt... maar niet iedereen.",
+  "De volle maan klimt boven de kerkspits. In de verte huilt een wolf. De dorpsbewoners trekken hun dekens steviger om zich heen en bidden dat de ochtend ze allen levend zal vinden.",
+  "Mist rolt over de velden. De nacht spreidt haar mantel uit over Wakkerdam. Nergens een geluid — alleen het kraken van old hout en het zachte zuchen van de wind door de wilgen.",
+  "Sterren kijken neer op het slapende dorp. Maar onder de rustige façade sluipen schaduwen. Iemand is wakker. Iemand wacht. Iemand... jaagt.",
+  "De torenwachter blikkert zijn ogen uit. Hij ziet niets — maar voelt dat de nacht iets verbergt. In de donkere steegjes van Wakkerdam wordt fluisterd, gesmokkeld, gekozen.",
+];
+
+const SCRIPTS_DAG = [
+  "De haan kraait. Langzaam openen de dorpsbewoners hun luiken en kijken huiverig de straat op. Wie is er vannacht gevallen? En belangrijker: wie van de overlevenden draagt een wolfshuid onder zijn kleding?",
+  "Grauwe ochtendschemer over Wakkerdam. De dorpspomp wordt omringd door angstige gezichten. Men fluistert, men wijst, men beschuldigt. De vergadering begint.",
+  "Met trillende handen openen de burgers hun deuren. De lucht ruikt naar regen en angst. Op het dorpsplein verzamelen de overlevenden zich. De dag van oordeel is aangebroken.",
+  "De zon rijst bloedrood boven de horizon. Een slecht teken, zegt de ouderling. De dorpsbewoners komen bijeen bij de marktput, hun gezichten strak van vermoeidheid en wantrouwen.",
+  "Honden blaffen, kraaien schreeuwen. Het dorp ontwaakt in onrust. De nacht heeft zijn tol geëist. Wie kan je nog vertrouwen? Wie kijkt net een tikje te schijnheilig?",
+];
+
+// ─── WEB AUDIO API ──────────────────────────────────────────────────────────
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+
+// Wolvengehuil (synthetisch)
+function speelWolvengehuil() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const duur = 2.5;
+    const oscillator = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+    oscillator.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(300, ctx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.5);
+    oscillator.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + duur);
+    gainNode.gain.setValueAtTime(0, ctx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 0.3);
+    gainNode.gain.linearRampToValueAtTime(0.1, ctx.currentTime + duur - 0.3);
+    gainNode.gain.linearRampToValueAtTime(0, ctx.currentTime + duur);
+    oscillator.start(ctx.currentTime);
+    oscillator.stop(ctx.currentTime + duur);
+  } catch(e) { console.log('Audio fout:', e); }
+}
+
+// Kerkklokken
+function speelKerkklokken() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const klokkenFreqs = [523, 659, 784, 659, 523];
+    klokkenFreqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.4;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+      osc.start(t);
+      osc.stop(t + 1.5);
+    });
+  } catch(e) { console.log('Audio fout:', e); }
+}
+
+// Sinister doodsgeluid
+function speelDoodsgeluid() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    filter.type = 'lowpass';
+    filter.frequency.value = 800;
+    osc.frequency.setValueAtTime(200, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 1.5);
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.5);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 1.5);
+  } catch(e) { console.log('Audio fout:', e); }
+}
+
+// Overwinningsgeluid
+function speelWinstgeluid() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const noten = [523, 659, 784, 1047];
+    noten.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.2;
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+      osc.start(t);
+      osc.stop(t + 0.8);
+    });
+  } catch(e) { console.log('Audio fout:', e); }
+}
+
+// Spanning geluid (rolonthulling)
+function speelSpanninggeluid() {
+  if (!staat.geluidAan) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(100, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 1.0);
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 0.2);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.0);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 1.0);
+  } catch(e) { console.log('Audio fout:', e); }
+}
+
+// ─── ACHTERGROND CANVAS (kaarslicht) ────────────────────────────────────────
+function initCanvas() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let breedte, hoogte;
+  const deeltjes = [];
+
+  function resize() {
+    breedte = canvas.width = window.innerWidth;
+    hoogte = canvas.height = window.innerHeight;
+  }
+
+  // Maak kaarsdeeltjes
+  for (let i = 0; i < 8; i++) {
+    deeltjes.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: Math.random() * 120 + 40,
+      alpha: Math.random() * 0.04 + 0.01,
+      fase: Math.random() * Math.PI * 2,
+      snelheid: Math.random() * 0.02 + 0.005
+    });
+  }
+
+  function teken() {
+    ctx.clearRect(0, 0, breedte, hoogte);
+    deeltjes.forEach(d => {
+      d.fase += d.snelheid;
+      const flikkering = Math.sin(d.fase) * 0.3 + 0.7;
+      const gradient = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
+      gradient.addColorStop(0, `rgba(255,150,30,${d.alpha * flikkering})`);
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+    });
+    requestAnimationFrame(teken);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  teken();
+}
+
+// ─── STERREN ANIMATIE ────────────────────────────────────────────────────────
+function maakSterren(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  for (let i = 0; i < 60; i++) {
+    const ster = document.createElement('div');
+    ster.className = 'ster';
+    ster.style.left = Math.random() * 100 + '%';
+    ster.style.top = Math.random() * 100 + '%';
+    ster.style.setProperty('--duur', (Math.random() * 3 + 2) + 's');
+    ster.style.setProperty('--vertraging', (Math.random() * 5) + 's');
+    container.appendChild(ster);
+  }
+}
+
+// ─── SCHERM NAVIGATIE ────────────────────────────────────────────────────────
+function toonScherm(schermId) {
+  document.querySelectorAll('.scherm').forEach(s => s.classList.remove('actief'));
+  const scherm = document.getElementById(schermId);
+  if (scherm) scherm.classList.add('actief');
+}
+
+// ─── TOAST MELDING ────────────────────────────────────────────────────────────
+function toonToast(tekst, duur = 3000) {
+  const toast = document.getElementById('toast');
+  toast.textContent = tekst;
+  toast.classList.add('zichtbaar');
+  clearTimeout(window._toastTimeout);
+  window._toastTimeout = setTimeout(() => {
+    toast.classList.remove('zichtbaar');
+  }, duur);
+}
+
+// ─── MELDING IN ELEMENT ───────────────────────────────────────────────────────
+function toonMelding(elementId, tekst, type = 'info') {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.innerHTML = `<div class="melding melding-${type}">${tekst}</div>`;
+}
+
+// ─── FIREBASE WACHT ───────────────────────────────────────────────────────────
+async function wachtOpFirebase() {
+  return new Promise((resolve) => {
+    if (window._firebaseGeladen) { resolve(); return; }
+    window.addEventListener('firebaseGeladen', () => resolve(), { once: true });
+    setTimeout(() => resolve(), 5000); // Timeout fallback
+  });
+}
+
+// ─── HULPFUNCTIES ─────────────────────────────────────────────────────────────
+function genereerKamerCode() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function genereerSpelerId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+}
+
+function berekenBurgers(spelerCount, weerwolven, zieners, heksen) {
+  return spelerCount - weerwolven - zieners - heksen;
+}
+
+function rolKleur(rol) {
+  const kleuren = { burger: '#7dc44a', weerwolf: '#c0392b', ziener: '#5b9bd5', heks: '#b06fd4' };
+  return kleuren[rol] || '#ffffff';
+}
+
+// ─── GELUID TOGGLE ────────────────────────────────────────────────────────────
+document.getElementById('geluid-knop').addEventListener('click', () => {
+  staat.geluidAan = !staat.geluidAan;
+  document.getElementById('geluid-knop').textContent = staat.geluidAan ? '🔊' : '🔇';
+  toonToast(staat.geluidAan ? 'Geluid aan' : 'Geluid uit');
+});
+
+// ─── TABS (SPELLEIDER) ────────────────────────────────────────────────────────
+function wisselTab(tab) {
+  ['fase', 'spelers', 'log'].forEach(t => {
+    document.getElementById(`tab-${t === 'fase' ? 'fase' : t === 'spelers' ? 'spelers-overzicht' : 'log'}`).classList.remove('actief');
+    document.getElementById(`tab-inhoud-${t === 'fase' ? 'fase' : t === 'spelers' ? 'spelers' : 'log'}`).classList.remove('actief');
+  });
+  const tabKnopId = tab === 'fase' ? 'tab-fase' : tab === 'spelers' ? 'tab-spelers-overzicht' : 'tab-log';
+  const tabInhoudId = tab === 'fase' ? 'tab-inhoud-fase' : tab === 'spelers' ? 'tab-inhoud-spelers' : 'tab-inhoud-log';
+  document.getElementById(tabKnopId).classList.add('actief');
+  document.getElementById(tabInhoudId).classList.add('actief');
+  if (tab === 'spelers') updateSpelersOverzicht();
+  if (tab === 'log') updateLogWeergave();
+}
+
+// ─── ROL AANPASSING ───────────────────────────────────────────────────────────
+const rolInstellingen = { weerwolven: 3, zieners: 1, heksen: 1 };
+
+function wijzigRol(rol, delta) {
+  rolInstellingen[rol] = Math.max(0, rolInstellingen[rol] + delta);
+  document.getElementById(`tel-${rol}`).textContent = rolInstellingen[rol];
+  updateRolTelling();
+}
+
+function updateRolTelling() {
+  const spelers = document.getElementById('wachtlijst-spelers').querySelectorAll('.speler-item').length;
+  const totaalSpeciaal = rolInstellingen.weerwolven + rolInstellingen.zieners + rolInstellingen.heksen;
+  const burgers = spelers - totaalSpeciaal;
+  const telEl = document.getElementById('rol-telling-tekst');
+  const startKnop = document.getElementById('start-spel-knop');
+
+  if (burgers < 0) {
+    telEl.textContent = `⚠ Te veel speciale rollen! (${-burgers} te veel)`;
+    telEl.className = 'rol-telling fout';
+    if (startKnop) startKnop.disabled = true;
+  } else {
+    telEl.textContent = `Burgers: ${burgers} | Totaal: ${spelers}`;
+    telEl.className = 'rol-telling';
+    if (startKnop) startKnop.disabled = spelers < 4;
+  }
+}
+
+// ─── KAMER AANMAKEN (HOST) ───────────────────────────────────────────────────
+async function maakKamer() {
+  await wachtOpFirebase();
+  const knop = document.getElementById('maak-kamer-knop');
+  knop.disabled = true;
+  knop.textContent = 'Bezig...';
+
+  staat.isHost = true;
+  staat.spelerId = genereerSpelerId();
+  staat.kamerCode = genereerKamerCode();
+  staat.spelerNaam = 'Spelleider';
+
+  const kamerData = {
+    code: staat.kamerCode,
+    status: 'lobby',    // lobby | rollen | nacht | dag | einde
+    fase: 'nacht',
+    ronde: 1,
+    hostId: staat.spelerId,
+    spelers: {
+      [staat.spelerId]: {
+        naam: 'Spelleider',
+        isHost: true,
+        rol: 'spelleider',
+        levend: true,
+        aangemeld: true
+      }
+    },
+    instellingen: {
+      weerwolven: 3,
+      zieners: 1,
+      heksen: 1,
+      timerMinuten: 5
+    },
+    stemmen: {},
+    heksLevensGebruikt: false,
+    heksGifGebruikt: false,
+    aangemaakt: Date.now()
+  };
+
+  try {
+    const dbRef = window._dbRef(window._db, `kamers/${staat.kamerCode}`);
+    await window._dbSet(dbRef, kamerData);
+    console.log('Kamer aangemaakt:', staat.kamerCode);
+
+    // UI bijwerken
+    document.getElementById('host-setup').style.display = 'none';
+    document.getElementById('host-kamer-actief').style.display = 'block';
+    document.getElementById('host-kamer-code').textContent = staat.kamerCode;
+
+    // Luister naar spelers in de wachtkamer
+    luisterNaarKamer();
+  } catch (e) {
+    console.error('Firebase fout:', e);
+    toonMelding('host-melding', '⚠ Kon geen kamer aanmaken. Controleer je Firebase configuratie.', 'fout');
+    knop.disabled = false;
+    knop.textContent = '🏰 Kamer aanmaken';
+  }
+}
+
+// ─── AANSLUITEN (SPELER) ─────────────────────────────────────────────────────
+async function sluitAan() {
+  await wachtOpFirebase();
+  const naam = document.getElementById('invoer-naam').value.trim();
+  const code = document.getElementById('invoer-code').value.trim();
+
+  if (!naam) { toonMelding('speler-melding', '⚠ Voer je naam in.', 'fout'); return; }
+  if (naam.length < 2) { toonMelding('speler-melding', '⚠ Naam te kort (min. 2 tekens).', 'fout'); return; }
+  if (!code || code.length !== 4) { toonMelding('speler-melding', '⚠ Voer een geldige 4-cijferige kamercode in.', 'fout'); return; }
+
+  const knop = document.getElementById('sluit-aan-knop');
+  knop.disabled = true;
+  knop.textContent = 'Verbinden...';
+
+  try {
+    // Check of kamer bestaat
+    const kamerRef = window._dbRef(window._db, `kamers/${code}`);
+    const snapshot = await window._dbGet(kamerRef);
+    if (!snapshot.exists()) {
+      toonMelding('speler-melding', '⚠ Kamercode niet gevonden.', 'fout');
+      knop.disabled = false;
+      knop.textContent = '🚪 Deelnemen aan het dorp';
+      return;
+    }
+    const kamer = snapshot.val();
+    if (kamer.status !== 'lobby') {
+      toonMelding('speler-melding', '⚠ Dit spel is al begonnen.', 'fout');
+      knop.disabled = false;
+      knop.textContent = '🚪 Deelnemen aan het dorp';
+      return;
+    }
+
+    // Controleer of naam al in gebruik is
+    const spelers = kamer.spelers || {};
+    const naamBezet = Object.values(spelers).some(s => s.naam.toLowerCase() === naam.toLowerCase() && !s.isHost);
+    if (naamBezet) {
+      toonMelding('speler-melding', '⚠ Deze naam is al bezet. Kies een andere naam.', 'fout');
+      knop.disabled = false;
+      knop.textContent = '🚪 Deelnemen aan het dorp';
+      return;
+    }
+
+    staat.isHost = false;
+    staat.spelerId = genereerSpelerId();
+    staat.spelerNaam = naam;
+    staat.kamerCode = code;
+
+    // Voeg speler toe
+    const spelerRef = window._dbRef(window._db, `kamers/${code}/spelers/${staat.spelerId}`);
+    await window._dbSet(spelerRef, {
+      naam: naam,
+      isHost: false,
+      rol: null,
+      levend: true,
+      aangemeld: true
+    });
+
+    document.getElementById('wacht-naam-tekst').textContent = `Welkom in Wakkerdam, ${naam}!`;
+    toonScherm('scherm-wacht');
+
+    // Luister op spelstatus
+    luisterNaarKamer();
+
+  } catch (e) {
+    console.error('Aanmeld fout:', e);
+    toonMelding('speler-melding', '⚠ Verbindingsfout. Probeer opnieuw.', 'fout');
+    knop.disabled = false;
+    knop.textContent = '🚪 Deelnemen aan het dorp';
+  }
+}
+
+// ─── LUISTER NAAR KAMER ───────────────────────────────────────────────────────
+function luisterNaarKamer() {
+  if (!staat.kamerCode) return;
+  const kamerRef = window._dbRef(window._db, `kamers/${staat.kamerCode}`);
+
+  // Gooi oude listener weg
+  if (staat.spelListener) staat.spelListener();
+
+  staat.spelListener = window._dbOnValue(kamerRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    const kamer = snapshot.val();
+    const oudeStatus = staat.spel ? staat.spel.status : null;
+    staat.spel = kamer;
+
+    // Bijwerken UI op basis van status
+    if (staat.isHost) {
+      verwerkHostUpdate(kamer, oudeStatus);
+    } else {
+      verwerkSpelerUpdate(kamer, oudeStatus);
+    }
+  });
+}
+
+// ─── HOST UPDATE VERWERKING ───────────────────────────────────────────────────
+function verwerkHostUpdate(kamer, oudeStatus) {
+  const spelers = kamer.spelers || {};
+
+  // Lobby: bijwerken wachtlijst
+  if (kamer.status === 'lobby') {
+    updateWachtlijst(spelers);
+    updateRolTelling();
+  }
+
+  // Spel begonnen: naar spelleider scherm
+  if (kamer.status === 'nacht' || kamer.status === 'dag') {
+    if (oudeStatus === 'lobby' || oudeStatus === 'rollen') {
+      // Eerste keer spel begint
+      initialiseerSpelleiderView(kamer);
+    } else {
+      // Bijwerken van lopend spel
+      bijwerkenSpelleiderView(kamer, oudeStatus);
+    }
+  }
+
+  if (kamer.status === 'einde') {
+    toonEindeScherm(kamer);
+  }
+}
+
+// ─── SPELER UPDATE VERWERKING ─────────────────────────────────────────────────
+function verwerkSpelerUpdate(kamer, oudeStatus) {
+  const spelerData = kamer.spelers?.[staat.spelerId];
+  if (!spelerData) return;
+
+  // Controleer of speler dood is gegaan
+  if (spelerData.levend === false && oudeStatus && oudeStatus !== 'einde') {
+    const wasLevend = oudeStatus !== 'einde';
+    // Toon doodmelding als dit nieuw is
+    if (!staat._wasDood) {
+      staat._wasDood = true;
+      toonDoodBericht(kamer);
+    }
+  }
+
+  // Status routing
+  switch (kamer.status) {
+    case 'lobby':
+      // Al in wachtscherm, niets te doen
+      break;
+
+    case 'rollen':
+      // Rol onthulling
+      if (spelerData.rol && oudeStatus === 'lobby') {
+        staat.mijnRol = spelerData.rol;
+        toonRolOnthulling(spelerData.rol);
+      }
+      break;
+
+    case 'nacht':
+      // Naar nacht wacht scherm
+      if (oudeStatus !== 'nacht') {
+        toonNachtScherm(kamer);
+      }
+      break;
+
+    case 'dag':
+      // Naar dag scherm
+      if (oudeStatus !== 'dag') {
+        toonDagScherm(kamer);
+      } else {
+        // Update stemmen
+        bijwerkenStemWeergave(kamer);
+      }
+      break;
+
+    case 'einde':
+      toonEindeScherm(kamer);
+      break;
+  }
+
+  // Update timer voor speler
+  if (kamer.status === 'dag' && kamer.timerEindeMs) {
+    updateSpelerTimer(kamer.timerEindeMs);
+  }
+}
+
+// ─── WACHTLIJST BIJWERKEN ─────────────────────────────────────────────────────
+function updateWachtlijst(spelers) {
+  const container = document.getElementById('wachtlijst-spelers');
+  const spelersArray = Object.entries(spelers)
+    .filter(([id, s]) => !s.isHost)
+    .sort((a, b) => a[1].naam.localeCompare(b[1].naam));
+
+  container.innerHTML = '';
+  spelersArray.forEach(([id, s]) => {
+    const el = document.createElement('div');
+    el.className = 'speler-item';
+    el.innerHTML = `
+      <div class="speler-avatar">${s.naam.charAt(0).toUpperCase()}</div>
+      <span class="speler-naam-tekst">${s.naam}</span>
+    `;
+    container.appendChild(el);
+  });
+
+  const teller = document.getElementById('speler-teller');
+  teller.textContent = `${spelersArray.length} speler${spelersArray.length !== 1 ? 's' : ''}`;
+
+  const startKnop = document.getElementById('start-spel-knop');
+  if (startKnop) startKnop.disabled = spelersArray.length < 3;
+  updateRolTelling();
+}
+
+// ─── SPEL STARTEN ─────────────────────────────────────────────────────────────
+async function startSpel() {
+  if (!staat.spel) return;
+  const spelers = staat.spel.spelers || {};
+  const spelersArray = Object.entries(spelers).filter(([id, s]) => !s.isHost);
+
+  const totaalSpeciaal = rolInstellingen.weerwolven + rolInstellingen.zieners + rolInstellingen.heksen;
+  if (totaalSpeciaal > spelersArray.length) {
+    toonMelding('host-melding', '⚠ Te veel speciale rollen voor het aantal spelers!', 'fout');
+    return;
+  }
+
+  // Rollen uitdelen (shuffle)
+  const rollen = [];
+  for (let i = 0; i < rolInstellingen.weerwolven; i++) rollen.push('weerwolf');
+  for (let i = 0; i < rolInstellingen.zieners; i++) rollen.push('ziener');
+  for (let i = 0; i < rolInstellingen.heksen; i++) rollen.push('heks');
+  while (rollen.length < spelersArray.length) rollen.push('burger');
+
+  // Fisher-Yates shuffle
+  for (let i = rollen.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rollen[i], rollen[j]] = [rollen[j], rollen[i]];
+  }
+
+  // Assign rollen
+  const updates = {};
+  spelersArray.forEach(([id], index) => {
+    updates[`kamers/${staat.kamerCode}/spelers/${id}/rol`] = rollen[index];
+  });
+  updates[`kamers/${staat.kamerCode}/status`] = 'rollen';
+  updates[`kamers/${staat.kamerCode}/instellingen/weerwolven`] = rolInstellingen.weerwolven;
+  updates[`kamers/${staat.kamerCode}/instellingen/zieners`] = rolInstellingen.zieners;
+  updates[`kamers/${staat.kamerCode}/instellingen/heksen`] = rolInstellingen.heksen;
+
+  try {
+    await window._dbUpdate(window._dbRef(window._db), updates);
+    // Wacht even dan naar nacht
+    setTimeout(async () => {
+      await window._dbUpdate(window._dbRef(window._db), {
+        [`kamers/${staat.kamerCode}/status`]: 'nacht',
+        [`kamers/${staat.kamerCode}/fase`]: 'nacht',
+        [`kamers/${staat.kamerCode}/ronde`]: 1
+      });
+    }, 8000); // 8 seconden voor rolonthulling
+  } catch(e) {
+    console.error('Start spel fout:', e);
+    toonMelding('host-melding', '⚠ Fout bij starten spel.', 'fout');
+  }
+}
+
+// ─── ROL ONTHULLING ───────────────────────────────────────────────────────────
+function toonRolOnthulling(rol) {
+  const info = ROL_INFO[rol];
+  if (!info) return;
+
+  // Kaart instellen
+  const kaartAchter = document.getElementById('kaart-achterkant');
+  kaartAchter.className = `kaart-achter ${info.kaartKlasse}`;
+  document.getElementById('kaart-rol-icoon').textContent = info.icoon;
+  const rolNaamEl = document.getElementById('kaart-rol-naam');
+  rolNaamEl.textContent = info.naam;
+  rolNaamEl.className = `rol-naam ${info.klasse}`;
+  document.getElementById('kaart-rol-beschrijving').textContent = info.beschrijving;
+
+  // Rol hint knop instellen
+  document.getElementById('rol-hint-icoon').textContent = info.icoon;
+  document.getElementById('rol-hint-knop').style.display = 'flex';
+
+  // Sterren maken
+  maakSterren('sterren-container');
+
+  toonScherm('scherm-rol');
+
+  // Kaart flip luisteraar
+  const kaartContainer = document.getElementById('rol-kaart-container');
+  let isOmgedraaid = false;
+
+  kaartContainer.onclick = () => {
+    if (!isOmgedraaid) {
+      isOmgedraaid = true;
+      document.getElementById('rol-kaart').classList.add('omgedraaid');
+      speelSpanninggeluid();
+      setTimeout(() => {
+        document.getElementById('verberg-knop').style.opacity = '1';
+        document.getElementById('verberg-knop').style.pointerEvents = 'auto';
+      }, 800);
+    } else {
+      verbergRol();
+    }
+  };
+}
+
+function verbergRol() {
+  const bedekking = document.getElementById('verberg-bedekking');
+  const kaart = document.getElementById('rol-kaart');
+  if (kaart.classList.contains('omgedraaid')) {
+    bedekking.classList.add('zichtbaar');
+    document.getElementById('verberg-knop').textContent = '👁 Tonen';
+    document.getElementById('verberg-knop').onclick = toonRolWeer;
+  }
+}
+
+function toonRolWeer() {
+  const bedekking = document.getElementById('verberg-bedekking');
+  bedekking.classList.remove('zichtbaar');
+  document.getElementById('verberg-knop').textContent = '👁 Verbergen';
+  document.getElementById('verberg-knop').onclick = verbergRol;
+}
+
+function toonRolPopup() {
+  const rol = staat.mijnRol;
+  if (!rol) return;
+  const info = ROL_INFO[rol];
+  document.getElementById('popup-rol-icoon').textContent = info.icoon;
+  document.getElementById('popup-rol-naam').textContent = info.naam;
+  document.getElementById('popup-rol-naam').className = `titel-middel ${info.klasse}`;
+  document.getElementById('popup-rol-beschrijving').textContent = info.beschrijving;
+  document.getElementById('rol-popup').classList.add('actief');
+}
+
+function sluitRolPopup() {
+  document.getElementById('rol-popup').classList.remove('actief');
+}
+
+// ─── OVERGANG ANIMATIE ────────────────────────────────────────────────────────
+function speelOvergang(type, callback) {
+  const bedekking = document.getElementById('overgang-bedekking');
+  const icoon = document.getElementById('overgang-icoon');
+  const titel = document.getElementById('overgang-titel');
+  const subtekst = document.getElementById('overgang-subtekst');
+
+  bedekking.className = `actief ${type}`;
+
+  if (type === 'nacht') {
+    icoon.textContent = '🌕';
+    titel.textContent = 'De nacht valt...';
+    subtekst.textContent = 'Doe je ogen dicht, bewoners van Wakkerdam';
+    speelWolvengehuil();
+  } else {
+    icoon.textContent = '🌅';
+    titel.textContent = 'De dag breekt aan';
+    subtekst.textContent = 'Wakkerdam wordt wakker... maar hoeveel zijn er nog?';
+    speelKerkklokken();
+  }
+
+  setTimeout(() => {
+    if (callback) callback();
+    setTimeout(() => {
+      bedekking.classList.remove('actief');
+    }, 1000);
+  }, 2500);
+}
+
+// ─── NACHT SCHERM (SPELER) ────────────────────────────────────────────────────
+function toonNachtScherm(kamer) {
+  maakSterren('nacht-sterren');
+
+  // Update rol hints
+  if (staat.mijnRol) {
+    const info = ROL_INFO[staat.mijnRol];
+    document.getElementById('nacht-rol-icoon').textContent = info?.icoon || '🎭';
+    document.getElementById('nacht-rol-hint').style.display = 'flex';
+  }
+
+  speelOvergang('nacht', () => {
+    toonScherm('scherm-nacht-speler');
+  });
+}
+
+// ─── SPELLEIDER: INITIALISEER ─────────────────────────────────────────────────
+function initialiseerSpelleiderView(kamer) {
+  // Reset tijdelijke state
+  staat.geselecteerdeWeerwolfSlachtoffer = null;
+  staat.geselecteerdeZienerSpeler = null;
+  staat.geselecteerdeGifSlachtoffer = null;
+  staat.weerwolfActieDone = false;
+  staat.heksLevensGebruikt = kamer.heksLevensGebruikt || false;
+  staat.heksGifGebruikt = kamer.heksGifGebruikt || false;
+
+  updateFaseIndicator(kamer);
+  updateScript(kamer);
+  renderNachtActies(kamer);
+
+  toonScherm('scherm-spelleider');
+}
+
+// ─── SPELLEIDER: BIJWERKEN ────────────────────────────────────────────────────
+function bijwerkenSpelleiderView(kamer, oudeStatus) {
+  updateFaseIndicator(kamer);
+
+  if (kamer.status !== oudeStatus) {
+    // Fase gewisseld
+    if (kamer.status === 'dag') {
+      staat.geselecteerdeWeerwolfSlachtoffer = null;
+      staat.geselecteerdeGifSlachtoffer = null;
+      updateScript(kamer);
+      renderDagActies(kamer);
+    } else if (kamer.status === 'nacht') {
+      staat.weerwolfActieDone = false;
+      staat.heksLevensGebruikt = kamer.heksLevensGebruikt || false;
+      staat.heksGifGebruikt = kamer.heksGifGebruikt || false;
+      updateScript(kamer);
+      renderNachtActies(kamer);
+    }
+  }
+
+  // Update stemoverzicht in dag
+  if (kamer.status === 'dag') {
+    updateStemmenSpelleider(kamer);
+  }
+}
+
+function updateFaseIndicator(kamer) {
+  const indicator = document.getElementById('fase-indicator');
+  const rondeTeller = document.getElementById('ronde-teller');
+  indicator.textContent = kamer.status === 'dag' ? '☀️ Dag' : '🌙 Nacht';
+  indicator.className = `fase-indicator ${kamer.status === 'dag' ? 'dag' : 'nacht'}`;
+  rondeTeller.textContent = `Ronde ${kamer.ronde || 1}`;
+}
+
+function updateScript(kamer) {
+  const ronde = (kamer.ronde || 1) - 1;
+  const scripts = kamer.status === 'dag' ? SCRIPTS_DAG : SCRIPTS_NACHT;
+  const scriptTekst = scripts[ronde % scripts.length];
+  document.getElementById('script-tekst').textContent = `"${scriptTekst}"`;
+}
+
+// ─── NACHT ACTIES RENDER ──────────────────────────────────────────────────────
+function renderNachtActies(kamer) {
+  document.getElementById('nacht-fase-acties').style.display = 'block';
+  document.getElementById('dag-fase-acties').style.display = 'none';
+
+  const spelers = Object.entries(kamer.spelers || {})
+    .filter(([id, s]) => !s.isHost && s.levend);
+
+  // Weerwolf slachtoffer grid
+  renderSpelerGrid('weerwolf-slachtoffer-keuze', spelers, (id, naam) => {
+    kiesWeerwolfSlachtoffer(id, naam);
+  }, null);
+
+  // Ziener grid
+  renderSpelerGrid('ziener-keuze-grid', spelers, (id) => {
+    zienerBekijkt(id, kamer);
+  }, null);
+
+  // Heks drankjes status
+  document.getElementById('heks-levensdrankje-knop').disabled = kamer.heksLevensGebruikt;
+  document.getElementById('heks-levensdrankje-knop').textContent = kamer.heksLevensGebruikt ? '✨ Levensdrankje (gebruikt)' : '✨ Levensdrankje';
+  document.getElementById('heks-gifdrankje-knop').disabled = kamer.heksGifGebruikt;
+  document.getElementById('heks-gifdrankje-knop').textContent = kamer.heksGifGebruikt ? '☠️ Gifdrankje (gebruikt)' : '☠️ Gifdrankje';
+  document.getElementById('heks-gif-keuze').style.display = 'none';
+
+  // Heks gif grid
+  renderSpelerGrid('heks-gif-grid', spelers, (id, naam) => {
+    kiesHeksGif(id, naam);
+  }, null);
+}
+
+// ─── DAG ACTIES RENDER ────────────────────────────────────────────────────────
+function renderDagActies(kamer) {
+  document.getElementById('nacht-fase-acties').style.display = 'none';
+  document.getElementById('dag-fase-acties').style.display = 'block';
+
+  const spelers = Object.entries(kamer.spelers || {})
+    .filter(([id, s]) => !s.isHost && s.levend);
+
+  // Lynch grid
+  renderSpelerGrid('lynch-keuze-grid', spelers, (id, naam) => {
+    kiesLynch(id, naam);
+  }, null);
+
+  updateStemmenSpelleider(kamer);
+
+  // Timer reset
+  staat.timerSecondes = (kamer.instellingen?.timerMinuten || 5) * 60;
+  updateTimerWeergave(staat.timerSecondes);
+}
+
+// ─── SPELER GRID RENDER ───────────────────────────────────────────────────────
+function renderSpelerGrid(containerId, spelers, onClick, geselecteerdId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  spelers.forEach(([id, s]) => {
+    const kaart = document.createElement('div');
+    kaart.className = `speler-kaart ${id === geselecteerdId ? 'geselecteerd' : ''}`;
+    kaart.innerHTML = `
+      <div class="speler-kaart-naam">${s.naam}</div>
+      <div class="speler-kaart-rol" style="color: ${rolKleur(s.rol)}">${s.rol || '?'}</div>
+    `;
+    kaart.onclick = () => onClick(id, s.naam);
+    container.appendChild(kaart);
+  });
+}
+
+// ─── WEERWOLF SLACHTOFFER KIEZEN ──────────────────────────────────────────────
+function kiesWeerwolfSlachtoffer(id, naam) {
+  staat.geselecteerdeWeerwolfSlachtoffer = id;
+  const spelers = Object.entries(staat.spel?.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
+  renderSpelerGrid('weerwolf-slachtoffer-keuze', spelers, kiesWeerwolfSlachtoffer, id);
+  document.getElementById('bevestig-weerwolf-knop').disabled = false;
+  document.getElementById('heks-slachtoffer-naam').textContent = naam;
+}
+
+async function bevestigWeerwolfSlachtoffer() {
+  if (!staat.geselecteerdeWeerwolfSlachtoffer) return;
+  staat.weerwolfActieDone = true;
+  document.getElementById('bevestig-weerwolf-knop').textContent = '✓ Slachtoffer gekozen';
+  document.getElementById('bevestig-weerwolf-knop').disabled = true;
+  // Sla op in Firebase
+  await window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/nachtSlachtoffer`]: staat.geselecteerdeWeerwolfSlachtoffer
+  });
+  toonToast('Weerwolf-slachtoffer opgeslagen');
+}
+
+// ─── ZIENER ACTIE ─────────────────────────────────────────────────────────────
+function zienerBekijkt(id, kamer) {
+  const spelers = kamer.spelers || {};
+  const speler = spelers[id];
+  if (!speler) return;
+  const info = ROL_INFO[speler.rol];
+  const resultaatEl = document.getElementById('ziener-resultaat');
+  resultaatEl.style.display = 'block';
+  resultaatEl.innerHTML = `🔮 <strong>${speler.naam}</strong> is een <strong style="color:${rolKleur(speler.rol)}">${info?.naam || speler.rol}</strong> (${speler.team || info?.team || 'onbekend'})`;
+  // Highlight geselecteerde speler
+  const spelers2 = Object.entries(kamer.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
+  renderSpelerGrid('ziener-keuze-grid', spelers2, (sid) => zienerBekijkt(sid, kamer), id);
+}
+
+// ─── HEKS ACTIES ──────────────────────────────────────────────────────────────
+async function heksLevensdrankje() {
+  const slachtofferId = staat.spel?.nachtSlachtoffer;
+  if (!slachtofferId) {
+    toonToast('Geen slachtoffer gekozen door weerwolven');
+    return;
+  }
+  const speler = staat.spel?.spelers?.[slachtofferId];
+  document.getElementById('heks-resultaat').style.display = 'block';
+  document.getElementById('heks-resultaat').textContent = `✨ ${speler?.naam || 'Speler'} wordt gered door het levensdrankje!`;
+  await window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/heksLevensGebruikt`]: true,
+    [`kamers/${staat.kamerCode}/nachtSlachtoffer`]: null // Gered!
+  });
+  document.getElementById('heks-levensdrankje-knop').disabled = true;
+  staat.heksLevensGebruikt = true;
+}
+
+function toonHeksGifKeuze() {
+  document.getElementById('heks-gif-keuze').style.display = 'block';
+}
+
+function kiesHeksGif(id, naam) {
+  staat.geselecteerdeGifSlachtoffer = id;
+  const spelers = Object.entries(staat.spel?.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
+  renderSpelerGrid('heks-gif-grid', spelers, kiesHeksGif, id);
+  heksGifBevestigen(id, naam);
+}
+
+async function heksGifBevestigen(id, naam) {
+  document.getElementById('heks-resultaat').style.display = 'block';
+  document.getElementById('heks-resultaat').textContent = `☠️ Het gifdrankje treft ${naam}!`;
+  await window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/heksGifGebruikt`]: true,
+    [`kamers/${staat.kamerCode}/heksGifSlachtoffer`]: id
+  });
+  document.getElementById('heks-gifdrankje-knop').disabled = true;
+  staat.heksGifGebruikt = true;
+}
+
+// ─── NACHT BEËINDIGEN ─────────────────────────────────────────────────────────
+async function eindNacht() {
+  const kamer = staat.spel;
+  if (!kamer) return;
+
+  const updates = {};
+  const gestorven = [];
+
+  // Weerwolf slachtoffer verwerken
+  const slachtofferId = kamer.nachtSlachtoffer;
+  if (slachtofferId) {
+    updates[`kamers/${staat.kamerCode}/spelers/${slachtofferId}/levend`] = false;
+    gestorven.push(slachtofferId);
+  }
+
+  // Heks gif slachtoffer verwerken
+  const gifSlachtofferId = kamer.heksGifSlachtoffer;
+  if (gifSlachtofferId && gifSlachtofferId !== slachtofferId) {
+    updates[`kamers/${staat.kamerCode}/spelers/${gifSlachtofferId}/levend`] = false;
+    gestorven.push(gifSlachtofferId);
+  }
+
+  // Reset nacht data
+  updates[`kamers/${staat.kamerCode}/nachtSlachtoffer`] = null;
+  updates[`kamers/${staat.kamerCode}/heksGifSlachtoffer`] = null;
+  updates[`kamers/${staat.kamerCode}/stemmen`] = {};
+  updates[`kamers/${staat.kamerCode}/status`] = 'dag';
+
+  // Log toevoegen
+  const spelers = kamer.spelers || {};
+  gestorven.forEach(id => {
+    const naam = spelers[id]?.naam || 'Onbekend';
+    const rol = spelers[id]?.rol || 'burger';
+    voegLogToe(`🌅 ${naam} (${ROL_INFO[rol]?.naam || rol}) werd dood aangetroffen`);
+  });
+  if (gestorven.length === 0) {
+    voegLogToe('🌅 Een rustige nacht — niemand gestorven');
+  }
+
+  try {
+    await window._dbUpdate(window._dbRef(window._db), updates);
+
+    // Check winconditie
+    const bijgewerktSpel = { ...kamer, spelers: { ...kamer.spelers } };
+    gestorven.forEach(id => {
+      bijgewerktSpel.spelers[id] = { ...bijgewerktSpel.spelers[id], levend: false };
+    });
+    const winconditie = checkWinconditie(bijgewerktSpel);
+    if (winconditie) {
+      await eindigSpel(winconditie, bijgewerktSpel);
+      return;
+    }
+
+    speelOvergang('dag', () => {
+      renderDagActies({ ...kamer, status: 'dag', spelers: bijgewerktSpel.spelers });
+    });
+
+  } catch(e) {
+    console.error('Eind nacht fout:', e);
+    toonToast('Fout bij verwerken nacht');
+  }
+}
+
+// ─── LYNCH KIEZEN ─────────────────────────────────────────────────────────────
+function kiesLynch(id, naam) {
+  staat.geselecteerdeLynch = id;
+  const spelers = Object.entries(staat.spel?.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
+  renderSpelerGrid('lynch-keuze-grid', spelers, kiesLynch, id);
+  document.getElementById('bevestig-lynch-knop').disabled = false;
+}
+
+async function bevestigLynch() {
+  if (!staat.geselecteerdeLynch) return;
+  const id = staat.geselecteerdeLynch;
+  const speler = staat.spel?.spelers?.[id];
+  if (!speler) return;
+
+  const naam = speler.naam;
+  const rol = speler.rol;
+
+  voegLogToe(`⚔️ ${naam} (${ROL_INFO[rol]?.naam || rol}) werd door het dorp gelinchd`);
+  speelDoodsgeluid();
+
+  const updates = {
+    [`kamers/${staat.kamerCode}/spelers/${id}/levend`]: false,
+  };
+
+  // Verhoog ronde en ga naar nacht
+  const nieuweRonde = (staat.spel.ronde || 1) + 1;
+  updates[`kamers/${staat.kamerCode}/ronde`] = nieuweRonde;
+  updates[`kamers/${staat.kamerCode}/status`] = 'nacht';
+  updates[`kamers/${staat.kamerCode}/heksLevensGebruikt`] = staat.heksLevensGebruikt;
+  updates[`kamers/${staat.kamerCode}/heksGifGebruikt`] = staat.heksGifGebruikt;
+
+  try {
+    // Eerst check winconditie
+    const bijgewerkt = { ...staat.spel, spelers: { ...staat.spel.spelers, [id]: { ...speler, levend: false } } };
+    const winconditie = checkWinconditie(bijgewerkt);
+
+    if (winconditie) {
+      await window._dbUpdate(window._dbRef(window._db), {
+        [`kamers/${staat.kamerCode}/spelers/${id}/levend`]: false
+      });
+      await eindigSpel(winconditie, bijgewerkt);
+      return;
+    }
+
+    await window._dbUpdate(window._dbRef(window._db), updates);
+    staat.geselecteerdeLynch = null;
+
+    speelOvergang('nacht', () => {
+      staat.weerwolfActieDone = false;
+      renderNachtActies({ ...staat.spel, status: 'nacht', ronde: nieuweRonde });
+    });
+
+    // Stop timer
+    stopTimer();
+
+  } catch(e) {
+    console.error('Lynch fout:', e);
+    toonToast('Fout bij lynch');
+  }
+}
+
+// ─── DAG BEËINDIGEN (geen lynch) ──────────────────────────────────────────────
+async function eindDag() {
+  const nieuweRonde = (staat.spel?.ronde || 1) + 1;
+  voegLogToe('⏭ Dag beëindigd zonder lynch');
+  stopTimer();
+  await window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/status`]: 'nacht',
+    [`kamers/${staat.kamerCode}/ronde`]: nieuweRonde
+  });
+  speelOvergang('nacht', () => {
+    staat.weerwolfActieDone = false;
+    renderNachtActies({ ...staat.spel, status: 'nacht', ronde: nieuweRonde });
+  });
+}
+
+// ─── STEMMEN (SPELER) ─────────────────────────────────────────────────────────
+function toonDagScherm(kamer) {
+  const spelerData = kamer.spelers?.[staat.spelerId];
+  const gestorven = [];
+
+  // Zoek wie er vannacht gestorven is
+  if (kamer.dagsNieuwsSpelers) {
+    kamer.dagsNieuwsSpelers.forEach(id => {
+      const s = kamer.spelers?.[id];
+      if (s) gestorven.push(s.naam);
+    });
+  }
+
+  if (staat.mijnRol) {
+    const info = ROL_INFO[staat.mijnRol];
+    document.getElementById('dag-rol-icoon').textContent = info?.icoon || '🎭';
+    document.getElementById('dag-rol-hint').style.display = 'flex';
+  }
+
+  let nieuwsTekst = 'Het dorp ontwaakt en zoekt de waarheid.';
+  if (gestorven.length === 1) {
+    nieuwsTekst = `${gestorven[0]} werd dood aangetroffen. Het dorp eist rechtvaardigheid.`;
+  } else if (gestorven.length > 1) {
+    nieuwsTekst = `${gestorven.join(' en ')} werden dood aangetroffen. De angst grijpt het dorp.`;
+  }
+
+  document.getElementById('dag-nieuws').textContent = nieuwsTekst;
+
+  // Reset gestemd state
+  staat._heeftGestemd = false;
+  document.getElementById('speler-al-gestemd').style.display = 'none';
+
+  // Toon dood bericht als speler dood is
+  if (spelerData && !spelerData.levend) {
+    document.getElementById('speler-dood-bericht').style.display = 'block';
+  }
+
+  bijwerkenStemWeergave(kamer);
+  speelOvergang('dag', () => {
+    toonScherm('scherm-dag-speler');
+  });
+}
+
+function bijwerkenStemWeergave(kamer) {
+  const stemmen = kamer.stemmen || {};
+  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost && s.levend);
+  const spelerData = kamer.spelers?.[staat.spelerId];
+  const isDood = spelerData && !spelerData.levend;
+
+  // Bereken stemtelling
+  const tellingPerSpeler = {};
+  spelers.forEach(([id]) => { tellingPerSpeler[id] = 0; });
+  Object.values(stemmen).forEach(stemOpId => {
+    if (tellingPerSpeler[stemOpId] !== undefined) tellingPerSpeler[stemOpId]++;
+  });
+
+  const totaalStemmen = Object.values(stemmen).length;
+  const mijnStem = stemmen[staat.spelerId];
+  if (mijnStem) staat._heeftGestemd = true;
+
+  const stemLijst = document.getElementById('stem-lijst');
+  if (!stemLijst) return;
+  stemLijst.innerHTML = '';
+
+  spelers.forEach(([id, s]) => {
+    const stemTelling = tellingPerSpeler[id] || 0;
+    const stemPercentage = totaalStemmen > 0 ? (stemTelling / totaalStemmen) * 100 : 0;
+    const isEigenSpeler = id === staat.spelerId;
+    const heeftOpDezeStemmer = mijnStem === id;
+
+    const knop = document.createElement('button');
+    knop.className = `stem-knop ${isEigenSpeler ? 'eigen-stem' : ''} ${heeftOpDezeStemmer ? 'al-gestemd' : ''}`;
+    knop.innerHTML = `
+      <span style="font-family: 'Cinzel', serif; font-size: 0.9rem; min-width: 90px; text-align: left; color: ${isEigenSpeler ? 'var(--licht-grijs)' : 'var(--maanwit)'}">
+        ${s.naam}${isEigenSpeler ? ' (jij)' : ''}
+      </span>
+      <div class="stem-balk-container">
+        <div class="stem-balk" style="width: ${stemPercentage}%"></div>
+      </div>
+      <span class="stem-count">${stemTelling}</span>
+    `;
+
+    if (!isEigenSpeler && !isDood) {
+      knop.onclick = () => brengStemUit(id);
+    } else {
+      knop.disabled = true;
+    }
+
+    stemLijst.appendChild(knop);
+  });
+
+  if (staat._heeftGestemd) {
+    document.getElementById('speler-al-gestemd').style.display = 'block';
+  }
+}
+
+async function brengStemUit(opSpelerId) {
+  if (staat._heeftGestemd) {
+    toonToast('Je hebt al gestemd');
+    return;
+  }
+  try {
+    await window._dbSet(
+      window._dbRef(window._db, `kamers/${staat.kamerCode}/stemmen/${staat.spelerId}`),
+      opSpelerId
+    );
+    staat._heeftGestemd = true;
+    document.getElementById('speler-al-gestemd').style.display = 'block';
+    toonToast('Stem uitgebracht!');
+  } catch(e) {
+    toonToast('Fout bij stemmen');
+  }
+}
+
+// ─── STEMMEN SPELLEIDER OVERZICHT ─────────────────────────────────────────────
+function updateStemmenSpelleider(kamer) {
+  const stemmen = kamer.stemmen || {};
+  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost && s.levend);
+  const totaalSpelers = spelers.length;
+  const totaalStemmen = Object.values(stemmen).length;
+
+  const container = document.getElementById('dag-stemmen-overzicht');
+  if (!container) return;
+
+  const tellingPerSpeler = {};
+  spelers.forEach(([id, s]) => { tellingPerSpeler[id] = { naam: s.naam, count: 0, stemmers: [] }; });
+  Object.entries(stemmen).forEach(([stemmerIdRaw, opId]) => {
+    const stemmerId = stemmerIdRaw;
+    const stemmerNaam = kamer.spelers?.[stemmerId]?.naam || '?';
+    if (tellingPerSpeler[opId]) {
+      tellingPerSpeler[opId].count++;
+      tellingPerSpeler[opId].stemmers.push(stemmerNaam);
+    }
+  });
+
+  // Sorteer op stemtelling
+  const gesorteerd = Object.entries(tellingPerSpeler).sort((a, b) => b[1].count - a[1].count);
+
+  container.innerHTML = `
+    <p style="font-family: 'Crimson Text', serif; font-size: 0.9rem; color: var(--licht-grijs); margin-bottom: 8px;">
+      ${totaalStemmen}/${totaalSpelers} stemmen uitgebracht
+    </p>
+  `;
+
+  gesorteerd.forEach(([id, data]) => {
+    const balk = document.createElement('div');
+    const pct = totaalSpelers > 0 ? (data.count / totaalSpelers) * 100 : 0;
+    balk.style.cssText = 'margin-bottom: 8px;';
+    balk.innerHTML = `
+      <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
+        <span style="font-family: 'Cinzel', serif; font-size: 0.8rem; color: var(--maanwit);">${data.naam}</span>
+        <span style="font-family: 'Cinzel', serif; font-size: 0.8rem; color: var(--goud);">${data.count}</span>
+      </div>
+      <div style="height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+        <div style="height: 100%; width: ${pct}%; background: linear-gradient(90deg, var(--bloedrood), var(--helder-rood)); border-radius: 3px; transition: width 0.5s;"></div>
+      </div>
+      ${data.stemmers.length > 0 ? `<p style="font-size: 0.75rem; color: var(--licht-grijs); margin-top: 2px; font-family: 'Crimson Text', serif;">Van: ${data.stemmers.join(', ')}</p>` : ''}
+    `;
+    container.appendChild(balk);
+  });
+}
+
+// ─── SPELER TIMER ─────────────────────────────────────────────────────────────
+function updateSpelerTimer(eindeMs) {
+  const nu = Date.now();
+  const over = Math.max(0, Math.ceil((eindeMs - nu) / 1000));
+  const el = document.getElementById('speler-timer');
+  if (!el) return;
+  const min = Math.floor(over / 60);
+  const sec = over % 60;
+  el.textContent = `${min}:${sec.toString().padStart(2, '0')}`;
+  el.className = `timer-display ${over < 30 ? 'kritiek' : ''}`;
+}
+
+// ─── SPELLEIDER TIMER ─────────────────────────────────────────────────────────
+function stelTimerIn() {
+  const minStr = prompt('Timer in minuten (1-30):', '5');
+  const min = parseInt(minStr);
+  if (!isNaN(min) && min > 0 && min <= 30) {
+    staat.timerSecondes = min * 60;
+    updateTimerWeergave(staat.timerSecondes);
+  }
+}
+
+function updateTimerWeergave(sec) {
+  const el = document.getElementById('spelleider-timer');
+  if (!el) return;
+  const min = Math.floor(sec / 60);
+  const s = sec % 60;
+  el.textContent = `${min}:${s.toString().padStart(2, '0')}`;
+  el.className = `timer-display ${sec < 30 ? 'kritiek' : ''}`;
+}
+
+function toggleTimer() {
+  if (staat.timerLoopt) {
+    stopTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  staat.timerLoopt = true;
+  document.getElementById('timer-start-knop').textContent = '⏸ Pauzeer';
+
+  // Broadcast timer einde naar Firebase
+  const eindeMs = Date.now() + staat.timerSecondes * 1000;
+  window._dbUpdate(window._dbRef(window._db), {
+    [`kamers/${staat.kamerCode}/timerEindeMs`]: eindeMs
+  });
+
+  staat.timerInterval = setInterval(() => {
+    staat.timerSecondes--;
+    updateTimerWeergave(staat.timerSecondes);
+    if (staat.timerSecondes <= 0) {
+      stopTimer();
+      toonToast('⏰ Tijd is om!');
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(staat.timerInterval);
+  staat.timerLoopt = false;
+  const knop = document.getElementById('timer-start-knop');
+  if (knop) knop.textContent = '▶ Start';
+}
+
+// ─── SPELERS OVERZICHT ────────────────────────────────────────────────────────
+function updateSpelersOverzicht() {
+  const kamer = staat.spel;
+  if (!kamer) return;
+  const container = document.getElementById('alle-spelers-overzicht');
+  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost);
+
+  const levend = spelers.filter(([id, s]) => s.levend !== false);
+  const dood = spelers.filter(([id, s]) => s.levend === false);
+
+  container.innerHTML = '';
+
+  if (levend.length > 0) {
+    container.innerHTML += '<p class="sectie-titel">Levend</p>';
+    levend.forEach(([id, s]) => {
+      const info = ROL_INFO[s.rol];
+      container.innerHTML += `
+        <div class="speler-item">
+          <div class="speler-avatar">${s.naam.charAt(0)}</div>
+          <span class="speler-naam-tekst">${s.naam}</span>
+          <span style="color: ${rolKleur(s.rol)}; font-family: 'Crimson Text', serif; font-size: 0.85rem;">${info?.naam || s.rol}</span>
+          <span style="font-size: 1.2rem;">${info?.icoon || ''}</span>
+        </div>
+      `;
+    });
+  }
+
+  if (dood.length > 0) {
+    container.innerHTML += '<p class="sectie-titel">Gevallen</p>';
+    dood.forEach(([id, s]) => {
+      const info = ROL_INFO[s.rol];
+      container.innerHTML += `
+        <div class="speler-item" style="opacity: 0.5;">
+          <div class="speler-avatar" style="background: #333;">✝</div>
+          <span class="speler-naam-tekst" style="text-decoration: line-through;">${s.naam}</span>
+          <span style="color: ${rolKleur(s.rol)}; font-family: 'Crimson Text', serif; font-size: 0.85rem;">${info?.naam || s.rol}</span>
+        </div>
+      `;
+    });
+  }
+}
+
+// ─── LOGBOEK ──────────────────────────────────────────────────────────────────
+function voegLogToe(tekst) {
+  staat.logEntries.unshift({ tekst, tijd: new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) });
+}
+
+function updateLogWeergave() {
+  const container = document.getElementById('spel-log');
+  if (!container) return;
+  if (staat.logEntries.length === 0) {
+    container.innerHTML = '<p class="tekst-sfeervol" style="text-align: center; padding: 20px;">Het logboek van Wakkerdam is nog leeg...</p>';
+    return;
+  }
+  container.innerHTML = staat.logEntries.map(e => `
+    <div style="padding: 10px 0; border-bottom: 1px solid rgba(201,162,39,0.1);">
+      <span style="font-family: 'Cinzel', serif; font-size: 0.75rem; color: var(--licht-grijs);">${e.tijd}</span>
+      <p style="font-family: 'Crimson Text', serif; font-size: 1rem; color: var(--maanwit); margin-top: 3px;">${e.tekst}</p>
+    </div>
+  `).join('');
+}
+
+// ─── DOOD BERICHT (SPELER) ────────────────────────────────────────────────────
+function toonDoodBericht(kamer) {
+  const spelerData = kamer.spelers?.[staat.spelerId];
+  if (!spelerData || spelerData.levend) return;
+  speelDoodsgeluid();
+  const omschrijving = `Jouw avontuur in Wakkerdam is ten einde gekomen. Jij was een ${ROL_INFO[staat.mijnRol]?.naam || staat.mijnRol}. Je mag het spel nog volgen, maar kunt niet meer deelnemen.`;
+  document.getElementById('dood-omschrijving').textContent = omschrijving;
+  document.getElementById('dood-bericht').classList.add('actief');
+}
+
+function sluitDoodBericht() {
+  document.getElementById('dood-bericht').classList.remove('actief');
+}
+
+// ─── WINCONDITIE ──────────────────────────────────────────────────────────────
+function checkWinconditie(kamer) {
+  const spelers = Object.values(kamer.spelers || {}).filter(s => !s.isHost && s.levend !== false);
+  const levendeWeerwolven = spelers.filter(s => s.rol === 'weerwolf');
+  const levendeDorpelingen = spelers.filter(s => s.rol !== 'weerwolf');
+
+  if (levendeWeerwolven.length === 0) {
+    return { winnaar: 'dorp', tekst: 'Het dorp heeft gewonnen!', subtekst: 'Alle weerwolven zijn ontmaskerd en vernietigd. Wakkerdam is gered!', icoon: '🎉' };
+  }
+  if (levendeWeerwolven.length >= levendeDorpelingen.length) {
+    return { winnaar: 'wolven', tekst: 'De weerwolven winnen!', subtekst: 'De wolven overheersen Wakkerdam. Het dorp is in duisternis gedompeld...', icoon: '🐺' };
+  }
+  return null;
+}
+
+// ─── SPEL BEËINDIGEN ──────────────────────────────────────────────────────────
+async function eindigSpel(winconditie, kamer) {
+  stopTimer();
+  speelWinstgeluid();
+
+  try {
+    await window._dbUpdate(window._dbRef(window._db), {
+      [`kamers/${staat.kamerCode}/status`]: 'einde',
+      [`kamers/${staat.kamerCode}/winnaar`]: winconditie.winnaar,
+      [`kamers/${staat.kamerCode}/eindeData`]: {
+        tekst: winconditie.tekst,
+        subtekst: winconditie.subtekst,
+        icoon: winconditie.icoon
+      }
+    });
+  } catch(e) {
+    // Toon toch einde scherm lokaal
+    toonEindeScherm({ ...kamer, winnaar: winconditie.winnaar, eindeData: winconditie });
+  }
+}
+
+// ─── EINDE SCHERM ─────────────────────────────────────────────────────────────
+function toonEindeScherm(kamer) {
+  const einde = kamer.eindeData || { tekst: 'Spel voorbij', subtekst: '', icoon: '🏆' };
+  document.getElementById('einde-icoon').textContent = einde.icoon || '🏆';
+  document.getElementById('einde-titel').textContent = einde.tekst || 'Spel voorbij';
+  document.getElementById('einde-subtekst').textContent = einde.subtekst || '';
+
+  // Rol onthulling
+  const spelers = Object.entries(kamer.spelers || {}).filter(([id, s]) => !s.isHost);
+  const lijst = document.getElementById('rol-onthulling-lijst');
+  lijst.innerHTML = '';
+  spelers.forEach(([id, s]) => {
+    const info = ROL_INFO[s.rol];
+    const item = document.createElement('div');
+    item.className = 'rol-onthulling-item';
+    item.innerHTML = `
+      <span class="onthulling-rol">${info?.icoon || '?'}</span>
+      <span class="onthulling-naam">${s.naam} ${!s.levend ? '✝' : ''}</span>
+      <span class="onthulling-rol-naam" style="color: ${rolKleur(s.rol)}">${info?.naam || s.rol}</span>
+    `;
+    lijst.appendChild(item);
+  });
+
+  speelWinstgeluid();
+  toonScherm('scherm-einde');
+}
+
+// ─── NIEUW SPEL ───────────────────────────────────────────────────────────────
+async function nieuwSpel() {
+  if (staat.isHost && staat.kamerCode) {
+    // Verwijder kamer uit Firebase
+    try {
+      await window._dbRemove(window._dbRef(window._db, `kamers/${staat.kamerCode}`));
+    } catch(e) {}
+  }
+  // Reset staat
+  Object.assign(staat, {
+    isHost: false, spelerId: null, spelerNaam: null, kamerCode: null, mijnRol: null,
+    spel: null, geselecteerdeWeerwolfSlachtoffer: null, geselecteerdeZienerSpeler: null,
+    geselecteerdeGifSlachtoffer: null, geselecteerdeLynch: null, weerwolfActieDone: false,
+    heksLevensGebruikt: false, heksGifGebruikt: false, timerLoopt: false, logEntries: [],
+    _wasDood: false, _heeftGestemd: false
+  });
+  if (staat.spelListener) { staat.spelListener(); staat.spelListener = null; }
+  stopTimer();
+  toonScherm('scherm-lobby');
+}
+
+// ─── INITIALISATIE ────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initCanvas();
+
+  // Prevent zoom on double-tap
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  console.log('🐺 Weerwolven van Wakkerdam geladen');
+});
+</script>
+
+</body>
+</html>
