@@ -1580,7 +1580,7 @@
       <!-- DAG FASE ACTIES -->
       <div id="dag-fase-acties" style="display: none;">
         <div style="text-align: center; margin-bottom: 16px;">
-          <div class="timer-display" id="spelleider-timer">5:00</div>
+          <div class="timer-display" id="spelleider-timer">2:00</div>
           <div style="display: flex; gap: 8px; margin-top: 8px;">
             <button class="knop knop-donker" style="flex: 1;" onclick="stelTimerIn()">⏱ Timer instellen</button>
             <button class="knop knop-goud" style="flex: 1;" id="timer-start-knop" onclick="toggleTimer()">▶ Start</button>
@@ -1772,7 +1772,7 @@ const staat = {
   heksLevensGebruikt: false, // Of het levensdrankje al gebruikt is
   heksGifGebruikt: false,    // Of het gifdrankje al gebruikt is
   timerInterval: null,
-  timerSecondes: 300,
+  timerSecondes: 120,
   timerLoopt: false,
   logEntries: [],
   dagNieuwsGetoond: false,
@@ -2181,7 +2181,7 @@ async function maakKamer() {
       weerwolven: 3,
       zieners: 1,
       heksen: 1,
-      timerMinuten: 5
+      timerMinuten: 2
     },
     stemmen: {},
     heksLevensGebruikt: false,
@@ -2383,7 +2383,7 @@ function verwerkSpelerUpdate(kamer, oudeStatus) {
     case 'nacht':
       // Naar nacht wacht scherm
       if (oudeStatus !== 'nacht') {
-        // Punt fix 1: stop rol-afteller als host vroegtijdig nacht start
+        // Stop rol-afteller als host vroegtijdig nacht start
         if (_rolAftellerId) { clearInterval(_rolAftellerId); _rolAftellerId = null; }
         toonNachtScherm(kamer);
       }
@@ -2575,7 +2575,10 @@ function toonRolPopup() {
   const rol = staat.mijnRol;
   if (!rol) return;
   const info = ROL_INFO[rol];
-  document.getElementById('popup-rol-icoon').textContent = info.icoon;
+  // Toon doodshoofd als speler dood is, anders rol-icoon
+  const spelerData = staat.spel?.spelers?.[staat.spelerId];
+  const isDood = spelerData && spelerData.levend === false;
+  document.getElementById('popup-rol-icoon').textContent = isDood ? '💀' : info.icoon;
   document.getElementById('popup-rol-naam').textContent = info.naam;
   document.getElementById('popup-rol-naam').className = `titel-middel ${info.klasse}`;
   document.getElementById('popup-rol-beschrijving').textContent = info.beschrijving;
@@ -2646,7 +2649,7 @@ function toonNachtScherm(kamer) {
   // Update rol hints
   if (staat.mijnRol) {
     const info = ROL_INFO[staat.mijnRol];
-    // Punt fix 2: toon doodshoofd als speler dood is, anders rol-icoon
+    // Toon doodshoofd als speler dood is, anders rol-icoon
     const spelerData = kamer.spelers?.[staat.spelerId];
     const isDood = spelerData && spelerData.levend === false;
     document.getElementById('nacht-rol-icoon').textContent = isDood ? '💀' : (info?.icoon || '🎭');
@@ -2789,8 +2792,9 @@ function renderNachtActies(kamer) {
   const spelers = Object.entries(kamer.spelers || {})
     .filter(([id, s]) => !s.isHost && s.levend);
 
-  // Weerwolf slachtoffer grid
-  renderSpelerGrid('weerwolf-slachtoffer-keuze', spelers, (id, naam) => {
+  // Weerwolf slachtoffer grid — weerwolven zelf uitsluiten
+  const weerwolfDoelwitten = spelers.filter(([id, s]) => s.rol !== 'weerwolf');
+  renderSpelerGrid('weerwolf-slachtoffer-keuze', weerwolfDoelwitten, (id, naam) => {
     kiesWeerwolfSlachtoffer(id, naam);
   }, null);
 
@@ -2853,7 +2857,7 @@ function renderDagActies(kamer) {
   updateStemmenSpelleider(kamer);
 
   // Timer reset
-  staat.timerSecondes = (kamer.instellingen?.timerMinuten || 5) * 60;
+  staat.timerSecondes = (kamer.instellingen?.timerMinuten || 2) * 60;
   updateTimerWeergave(staat.timerSecondes);
 }
 
@@ -2905,6 +2909,9 @@ function zienerBekijkt(id, kamer) {
   // Highlight geselecteerde speler in grid
   const spelers2 = Object.entries(kamer.spelers || {}).filter(([sid, s]) => !s.isHost && s.levend);
   renderSpelerGrid('ziener-keuze-grid', spelers2, (sid) => zienerBekijkt(sid, kamer), id);
+
+  // Log ziener-actie
+  voegLogToe(`👁 Ziener bekijkt ${speler.naam} — is ${info?.naam || speler.rol}`);
 
   // Toon groot fullscreen-achtig ziener-resultaat scherm
   // zodat host dit scherm aan de ziener kan tonen zonder dat anderen meekijken
@@ -2983,6 +2990,8 @@ async function heksLevensdrankje() {
   const speler = staat.spel?.spelers?.[slachtofferId];
   document.getElementById('heks-resultaat').style.display = 'block';
   document.getElementById('heks-resultaat').textContent = `✨ ${speler?.naam || 'Speler'} wordt gered door het levensdrankje!`;
+  // Log heks levensdrankje-actie
+  voegLogToe(`✨ Heks gebruikt levensdrankje op ${speler?.naam || 'Speler'}`);
   await window._dbUpdate(window._dbRef(window._db), {
     [`kamers/${staat.kamerCode}/heksLevensGebruikt`]: true,
     [`kamers/${staat.kamerCode}/nachtSlachtoffer`]: null // Gered!
@@ -3005,6 +3014,8 @@ function kiesHeksGif(id, naam) {
 async function heksGifBevestigen(id, naam) {
   document.getElementById('heks-resultaat').style.display = 'block';
   document.getElementById('heks-resultaat').textContent = `☠️ Het gifdrankje treft ${naam}!`;
+  // Log heks gifdrankje-actie
+  voegLogToe(`☠️ Heks gebruikt gifdrankje op ${naam}`);
   await window._dbUpdate(window._dbRef(window._db), {
     [`kamers/${staat.kamerCode}/heksGifGebruikt`]: true,
     [`kamers/${staat.kamerCode}/heksGifSlachtoffer`]: id
@@ -3071,7 +3082,7 @@ async function eindNacht() {
     }
 
     speelOvergang('dag', () => {
-      // Punt fix 3: wis stemmen in het lokale object zodat oude stemmen niet zichtbaar zijn
+      // Wis stemmen in het lokale object zodat oude stemmen niet zichtbaar zijn
       renderDagActies({ ...kamer, status: 'dag', spelers: bijgewerktSpel.spelers, stemmen: {} });
     });
 
@@ -3184,7 +3195,9 @@ function toonDagScherm(kamer) {
 
   if (staat.mijnRol) {
     const info = ROL_INFO[staat.mijnRol];
-    document.getElementById('dag-rol-icoon').textContent = info?.icoon || '🎭';
+    // Toon doodshoofd als speler dood is, anders rol-icoon
+    const isDood = spelerData && spelerData.levend === false;
+    document.getElementById('dag-rol-icoon').textContent = isDood ? '💀' : (info?.icoon || '🎭');
     document.getElementById('dag-rol-hint').style.display = 'flex';
   }
 
@@ -3509,6 +3522,15 @@ async function voerAutomatischeLynchUit() {
   Object.values(stemmen).forEach(opId => {
     if (telling[opId] !== undefined) telling[opId]++;
   });
+
+  // Geen stemmen uitgebracht? Dag eindigt zonder lynch
+  const totaalStemmen = Object.values(stemmen).length;
+  if (totaalStemmen === 0 || spelers.length === 0) {
+    toonToast('⏰ Tijd verstreken — niemand heeft gestemd, geen lynch');
+    voegLogToe('⏭ Dag beëindigd — geen stemmen uitgebracht');
+    await eindDag();
+    return;
+  }
 
   // Zoek maximum
   const maxStemmen = Math.max(...Object.values(telling));
