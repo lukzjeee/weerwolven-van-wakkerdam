@@ -2383,6 +2383,8 @@ function verwerkSpelerUpdate(kamer, oudeStatus) {
     case 'nacht':
       // Naar nacht wacht scherm
       if (oudeStatus !== 'nacht') {
+        // Punt fix 1: stop rol-afteller als host vroegtijdig nacht start
+        if (_rolAftellerId) { clearInterval(_rolAftellerId); _rolAftellerId = null; }
         toonNachtScherm(kamer);
       }
       // Als speler dood is gegaan tijdens de VORIGE nacht-overgang:
@@ -2644,7 +2646,10 @@ function toonNachtScherm(kamer) {
   // Update rol hints
   if (staat.mijnRol) {
     const info = ROL_INFO[staat.mijnRol];
-    document.getElementById('nacht-rol-icoon').textContent = info?.icoon || '🎭';
+    // Punt fix 2: toon doodshoofd als speler dood is, anders rol-icoon
+    const spelerData = kamer.spelers?.[staat.spelerId];
+    const isDood = spelerData && spelerData.levend === false;
+    document.getElementById('nacht-rol-icoon').textContent = isDood ? '💀' : (info?.icoon || '🎭');
     document.getElementById('nacht-rol-hint').style.display = 'flex';
   }
 
@@ -3066,7 +3071,8 @@ async function eindNacht() {
     }
 
     speelOvergang('dag', () => {
-      renderDagActies({ ...kamer, status: 'dag', spelers: bijgewerktSpel.spelers });
+      // Punt fix 3: wis stemmen in het lokale object zodat oude stemmen niet zichtbaar zijn
+      renderDagActies({ ...kamer, status: 'dag', spelers: bijgewerktSpel.spelers, stemmen: {} });
     });
 
   } catch(e) {
